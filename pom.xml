@@ -34,16 +34,16 @@
         <maven.compiler.release>17</maven.compiler.release>
         <junit.version>6.1.3</junit.version>
         <mockito.version>5.24.0</mockito.version>
-        <bytebuddy.version>1.18.14</bytebuddy.version>
+        <bytebuddy.version>1.18.17</bytebuddy.version>
         <assertj.version>3.27.7</assertj.version>
         <archunit.version>1.5.1</archunit.version>
         <inject.resources.version>1.0.0</inject.resources.version>
-        <jacoco.version>0.8.15</jacoco.version>
-        <pitest.version>1.30.0</pitest.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <pitest.version>1.30.2</pitest.version>
         <pitest.junit5.version>1.2.3</pitest.junit5.version>
-        <spotless.version>3.10.3</spotless.version>
+        <spotless.version>3.12.0</spotless.version>
         <palantir.java.format.version>2.102.0</palantir.java.format.version>
-        <sonar.maven.plugin.version>5.8.0.7211</sonar.maven.plugin.version>
+        <sonar.maven.plugin.version>5.9.0.7382</sonar.maven.plugin.version>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.organization>blue-noah</sonar.organization>
         <sonar.projectKey>blue-noah_git-commit-sentinel-bitbucket</sonar.projectKey>
@@ -140,7 +140,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.6.0</version>
+                    <version>3.6.1</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -163,7 +163,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
-                <version>3.6.3</version>
+                <version>3.7.0</version>
                 <executions>
                     <execution>
                         <id>enforce-jdk</id>
