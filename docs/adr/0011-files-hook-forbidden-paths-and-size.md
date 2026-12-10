@@ -2,8 +2,9 @@
 
 ## Status
 
-Proposed, until an end-to-end test shows that `CommitService.streamChanges`
-and `ContentService.getSize` see the pushed commits during pre-receive.
+Accepted. The end-to-end test on Bitbucket 9.4.13 shows that
+`CommitService.streamChanges` and `ContentService.getSize` see the pushed
+commits during pre-receive, the first commit of a new repository included.
 
 ## Context
 
@@ -32,7 +33,11 @@ A pushed file stays in the history even if a later commit deletes it.
   - any other `/`: a path from the repository root.
 - A rejection tells the developer to remove the file from the history (e.g.
   `fixup` the commit that deletes it into the one that adds it).
-- What Bitbucket 9.4 does natively is checked before acceptance.
+- Bitbucket lists at most `page.max.changes` (default 1000) changes per
+  commit: a commit past it counts as past the limits of ADR 0012.
+- Bitbucket 9.4 has no hook on paths, sizes or binary files. Its secret
+  scanning finds secrets after the push and notifies by email; it does not
+  reject the push. The two are complementary.
 
 ## Consequences
 

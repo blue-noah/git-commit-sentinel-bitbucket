@@ -2,7 +2,9 @@ package com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.inbound.settings
 
 import static org.assertj.core.api.BDDAssertions.then;
 
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.FailureMode;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushPolicy;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushScope;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.Level;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleConfig;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleSet;
@@ -27,8 +29,9 @@ class SettingsParserTest {
         then(policy.ruleConfig().allowedTypes()).isEqualTo(RuleConfig.DEFAULT_ALLOWED_TYPES);
         then(policy.ruleConfig().headerMaxLength()).isEqualTo(RuleConfig.DEFAULT_HEADER_MAX_LENGTH);
         then(policy.ruleConfig().configuredLevels()).isEmpty();
-        then(policy.bypassUsernames()).isEmpty();
-        then(policy.featureBranchPattern()).isEqualTo(PushPolicy.DEFAULT_FEATURE_BRANCH_PATTERN);
+        then(policy.scope().bypassUsernames()).isEmpty();
+        then(policy.scope().branchPattern()).isEqualTo(PushScope.DEFAULT_BRANCH_PATTERN);
+        then(policy.onFailure()).isEqualTo(FailureMode.OPEN);
         then(reportedProblems).isEmpty();
     }
 
@@ -51,7 +54,7 @@ class SettingsParserTest {
         var policy = parse(hookSettings);
 
         // then
-        then(policy.featureBranchPattern().pattern()).isEqualTo("(feature|story)/.+");
+        then(policy.scope().branchPattern().pattern()).isEqualTo("(feature|story)/.+");
         then(policy.ruleConfig().allowedTypes()).containsExactly("feat", "task");
         then(policy.ruleConfig().headerMaxLength()).isEqualTo(RuleConfig.DEFAULT_HEADER_MAX_LENGTH);
         then(policy.ruleConfig().configuredLevels()).containsExactly(Map.entry("type", Level.WARN));
@@ -67,7 +70,7 @@ class SettingsParserTest {
         var policy = parse(hookSettings);
 
         // then
-        then(policy.bypassUsernames()).containsExactlyInAnyOrder("CI-Bot", "alice");
+        then(policy.scope().bypassUsernames()).containsExactlyInAnyOrder("CI-Bot", "alice");
     }
 
     @Test
@@ -81,7 +84,7 @@ class SettingsParserTest {
 
         // then
         then(reportedProblems).containsOnlyKeys("branchPattern", "headerMaxLength", "types", "rule-type");
-        then(policy.featureBranchPattern()).isEqualTo(PushPolicy.DEFAULT_FEATURE_BRANCH_PATTERN);
+        then(policy.scope().branchPattern()).isEqualTo(PushScope.DEFAULT_BRANCH_PATTERN);
         then(policy.ruleConfig().headerMaxLength()).isEqualTo(RuleConfig.DEFAULT_HEADER_MAX_LENGTH);
         then(policy.ruleConfig().allowedTypes()).isEqualTo(RuleConfig.DEFAULT_ALLOWED_TYPES);
         then(policy.ruleConfig().configuredLevels()).isEmpty();
@@ -103,9 +106,9 @@ class SettingsParserTest {
         // then
         then(policy.ruleConfig().headerMaxLength()).isEqualTo(72);
         then(policy.ruleConfig().allowedTypes()).containsExactly("feat", "fix");
-        then(policy.bypassUsernames()).containsExactlyInAnyOrder("CI-Bot", "release");
+        then(policy.scope().bypassUsernames()).containsExactlyInAnyOrder("CI-Bot", "release");
         then(policy.ruleConfig().configuredLevels()).containsExactly(Map.entry("type", Level.WARN));
-        then(policy.featureBranchPattern()).isEqualTo(PushPolicy.DEFAULT_FEATURE_BRANCH_PATTERN);
+        then(policy.scope().branchPattern()).isEqualTo(PushScope.DEFAULT_BRANCH_PATTERN);
         then(reportedProblems).isEmpty();
     }
 
@@ -148,5 +151,29 @@ class SettingsParserTest {
         then(reportedProblems)
                 .containsEntry("headerMaxLength", "Must be a positive integer, got \"7\\u{1b}[2J\".")
                 .containsEntry("rule-type", "Must be one of default, off, warn, error, got \"\\u{202e}error\".");
+    }
+
+    @Test
+    void theFailureModeIsOpenOrClosedIgnoringCase() {
+        // when
+        var closed = parse(Map.of("onFailure", " CLOSED "));
+        var open = parse(Map.of("onFailure", "open"));
+        var byDefault = parse(Map.of("onFailure", "default"));
+
+        // then
+        then(closed.onFailure()).isEqualTo(FailureMode.CLOSED);
+        then(open.onFailure()).isEqualTo(FailureMode.OPEN);
+        then(byDefault.onFailure()).isEqualTo(FailureMode.OPEN);
+        then(reportedProblems).isEmpty();
+    }
+
+    @Test
+    void anInvalidFailureModeIsReportedAndFailsOpen() {
+        // when
+        var policy = parse(Map.of("onFailure", "sometimes"));
+
+        // then
+        then(policy.onFailure()).isEqualTo(FailureMode.OPEN);
+        then(reportedProblems).containsEntry("onFailure", "Must be one of default, open, closed, got \"sometimes\".");
     }
 }

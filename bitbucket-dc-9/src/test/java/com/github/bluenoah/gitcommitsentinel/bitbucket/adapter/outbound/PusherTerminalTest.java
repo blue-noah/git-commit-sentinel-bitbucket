@@ -7,6 +7,8 @@ import static org.mockito.BDDMockito.mock;
 
 import com.atlassian.bitbucket.hook.ScmHookDetails;
 import com.atlassian.bitbucket.hook.repository.RepositoryPushHookRequest;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.FailureMode;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushLimits;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushedCommit;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.Level;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleViolation;
@@ -23,10 +25,11 @@ class PusherTerminalTest {
             List.of(new RuleViolation("type", Level.ERROR, "type \"wip\" is not in the allowed list"));
 
     private final StringWriter terminalOutput = new StringWriter();
-    private final PusherTerminal sut = new PusherTerminal(new PrintWriter(terminalOutput));
+    private final PusherTerminal sut =
+            new PusherTerminal(new PrintWriter(terminalOutput), CheckedSubject.COMMIT_MESSAGES);
 
     private PushedCommit commit(String branchName, String message) {
-        return new PushedCommit("abc1234", message, 1, "refs/heads/%s".formatted(branchName), branchName);
+        return new PushedCommit("abc1234def", "abc1234", message, 1, "refs/heads/%s".formatted(branchName), branchName);
     }
 
     private RepositoryPushHookRequest pushWithTerminal(StringWriter terminalOutput) {
@@ -121,19 +124,64 @@ class PusherTerminalTest {
     }
 
     @Test
-    void anInternalErrorIsAWarningThatThePushIsAccepted() {
+    void anInternalErrorFailingOpenIsAWarningThatThePushIsAccepted() {
         // when
-        sut.internalErrorWarning();
+        sut.internalError(FailureMode.OPEN);
 
         // then
-        then(terminalOutput.toString()).contains("warning: ", "internal error", "the push is accepted");
+        then(terminalOutput.toString()).isEqualTo("""
+                        git-commit-sentinel-bitbucket: warning: commit messages were not checked because of an \
+                        internal error; the push is accepted. Please tell your Bitbucket administrator.
+                        """.replace("\n", System.lineSeparator()));
+    }
+
+    @Test
+    void anInternalErrorFailingClosedIsAnErrorThatThePushIsRejected() {
+        // given
+        var sut = new PusherTerminal(new PrintWriter(terminalOutput), CheckedSubject.FILES);
+
+        // when
+        sut.internalError(FailureMode.CLOSED);
+
+        // then
+        then(terminalOutput.toString())
+                .contains("error: files were not checked because of an internal error; the push is rejected.");
+    }
+
+    @Test
+    void goingPastTheLimitsFailingOpenIsAWarningThatThePushIsAccepted() {
+        // given
+        var sut = new PusherTerminal(new PrintWriter(terminalOutput), CheckedSubject.FILES);
+
+        // when
+        sut.limitReached(new PushLimits(500, 5000), FailureMode.OPEN);
+
+        // then
+        then(terminalOutput.toString()).contains("""
+                        git-commit-sentinel-bitbucket: warning: files were not all checked: the push goes past the \
+                        limit of 500 commits or 5000 files, or a commit changes more files than Bitbucket lists; \
+                        the push is accepted.""");
+    }
+
+    @Test
+    void goingPastTheLimitsFailingClosedIsAnErrorThatThePushIsRejected() {
+        // given
+        var sut = new PusherTerminal(new PrintWriter(terminalOutput), CheckedSubject.FILES);
+
+        // when
+        sut.limitReached(new PushLimits(1, 2), FailureMode.CLOSED);
+
+        // then
+        then(terminalOutput.toString()).contains("""
+                        error: files were not all checked: the push goes past the limit of 1 commits or 2 files, \
+                        or a commit changes more files than Bitbucket lists; the push is rejected.""");
     }
 
     @Test
     void everyLineIsFlushedAsSoonAsItIsPrinted() {
         // given
         var sink = new StringWriter();
-        var sut = new PusherTerminal(new PrintWriter(new BufferedWriter(sink)));
+        var sut = new PusherTerminal(new PrintWriter(new BufferedWriter(sink)), CheckedSubject.COMMIT_MESSAGES);
 
         // when
         sut.violations(commit("feature/x", "wip: stuff"), TYPE_ERROR);
@@ -146,13 +194,13 @@ class PusherTerminalTest {
     @Test
     void ofAPushWritesToItsTerminal() {
         // given
-        var sut = PusherTerminal.of(pushWithTerminal(terminalOutput));
+        var sut = PusherTerminal.of(pushWithTerminal(terminalOutput), CheckedSubject.FILES);
 
         // when
         sut.checksSkippedFor("Alice");
 
         // then
-        then(terminalOutput.toString()).contains("Alice");
+        then(terminalOutput.toString()).contains("file checks skipped for Alice (bypass)");
     }
 
     @Test
@@ -160,9 +208,9 @@ class PusherTerminalTest {
         // given
         var push = mock(RepositoryPushHookRequest.class);
         given(push.getScmHookDetails()).willReturn(Optional.empty());
-        var sut = PusherTerminal.of(push);
+        var sut = PusherTerminal.of(push, CheckedSubject.FILES);
 
         // when / then
-        thenNoException().isThrownBy(sut::internalErrorWarning);
+        thenNoException().isThrownBy(() -> sut.internalError(FailureMode.OPEN));
     }
 }

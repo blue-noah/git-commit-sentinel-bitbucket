@@ -3,6 +3,8 @@ package com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.outbound;
 import com.atlassian.bitbucket.hook.ScmHookDetails;
 import com.atlassian.bitbucket.hook.repository.RepositoryPushHookRequest;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.text.ControlCharacters;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.FailureMode;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushLimits;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushReport;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushedCommit;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleViolation;
@@ -20,16 +22,18 @@ public final class PusherTerminal implements PushReport {
     private static final String LINE_PREFIX = "git-commit-sentinel-bitbucket: ";
 
     private final PrintWriter writer;
+    private final CheckedSubject subject;
     private final ControlCharacters controlCharacters = new ControlCharacters();
 
-    PusherTerminal(PrintWriter writer) {
+    PusherTerminal(PrintWriter writer, CheckedSubject subject) {
         this.writer = writer;
+        this.subject = subject;
     }
 
-    public static PusherTerminal of(RepositoryPushHookRequest push) {
-        return new PusherTerminal(push.getScmHookDetails()
-                .map(ScmHookDetails::out)
-                .orElseGet(() -> new PrintWriter(Writer.nullWriter())));
+    public static PusherTerminal of(RepositoryPushHookRequest push, CheckedSubject subject) {
+        return new PusherTerminal(
+                push.getScmHookDetails().map(ScmHookDetails::out).orElseGet(() -> new PrintWriter(Writer.nullWriter())),
+                subject);
     }
 
     @Override
@@ -46,13 +50,28 @@ public final class PusherTerminal implements PushReport {
 
     @Override
     public void checksSkippedFor(String exemptPusher) {
-        line("commit message checks skipped for %s (bypass)".formatted(exemptPusher));
+        line("%s skipped for %s (bypass)".formatted(subject.checks(), exemptPusher));
     }
 
-    public void internalErrorWarning() {
+    public void internalError(FailureMode onFailure) {
         line("""
-                warning: commit messages were not checked because of an internal error; \
-                the push is accepted. Please tell your Bitbucket administrator.""");
+                %s: %s were not checked because of an internal error; the push is %s. \
+                Please tell your Bitbucket administrator.""".formatted(severity(onFailure), subject.checked(), outcome(onFailure)));
+    }
+
+    public void limitReached(PushLimits limits, FailureMode onFailure) {
+        line("""
+                %s: %s were not all checked: the push goes past the limit of %s commits or %s files, or a commit \
+                changes more files than Bitbucket lists; the push is %s.""".formatted(
+                severity(onFailure), subject.checked(), limits.maxCommits(), limits.maxFiles(), outcome(onFailure)));
+    }
+
+    private String severity(FailureMode onFailure) {
+        return onFailure == FailureMode.OPEN ? "warning" : "error";
+    }
+
+    private String outcome(FailureMode onFailure) {
+        return onFailure == FailureMode.OPEN ? "accepted" : "rejected";
     }
 
     private void line(String line) {

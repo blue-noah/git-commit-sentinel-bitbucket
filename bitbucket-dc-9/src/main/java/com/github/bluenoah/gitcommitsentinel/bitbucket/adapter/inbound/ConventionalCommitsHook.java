@@ -6,32 +6,27 @@ import com.atlassian.bitbucket.hook.repository.PreRepositoryHookContext;
 import com.atlassian.bitbucket.hook.repository.RepositoryHookCommitFilter;
 import com.atlassian.bitbucket.hook.repository.RepositoryHookResult;
 import com.atlassian.bitbucket.hook.repository.RepositoryPushHookRequest;
-import com.atlassian.bitbucket.hook.repository.StandardRepositoryHookTrigger;
-import com.atlassian.bitbucket.repository.RefChange;
-import com.atlassian.bitbucket.repository.RefChangeType;
-import com.atlassian.bitbucket.repository.StandardRefType;
 import com.atlassian.bitbucket.scope.Scope;
 import com.atlassian.bitbucket.setting.Settings;
 import com.atlassian.bitbucket.setting.SettingsValidationErrors;
 import com.atlassian.bitbucket.setting.SettingsValidator;
-import com.atlassian.bitbucket.user.ApplicationUser;
 import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.inbound.settings.SettingsParser;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.outbound.CheckedSubject;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.outbound.PusherTerminal;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.CheckPush;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.FailureMode;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushPolicy;
-import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushedRef;
-import java.util.List;
-import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Bitbucket's entry point, called once per push, before any commit is read. From the refs the push changes, it asks
- * {@link CheckPush} whether there is anything to check and, if so, registers a {@link PushedCommitsListener} for the
- * push's new commits. It always accepts: rejecting is up to the listener. It also validates the hook settings form.
+ * Bitbucket's entry point for the commit messages hook, called once per push, before any commit is read. From the refs
+ * the push changes, it asks {@link CheckPush} whether there is anything to check and, if so, registers a
+ * {@link PushedCommitsListener} for the push's new commits. Rejecting is up to the listener, except when the check
+ * cannot start and the hook settings say to fail closed. It also validates the hook settings form.
  */
 public class ConventionalCommitsHook implements PreRepositoryHook<RepositoryPushHookRequest>, SettingsValidator {
 
@@ -40,6 +35,8 @@ public class ConventionalCommitsHook implements PreRepositoryHook<RepositoryPush
     private final CheckPush checkPush;
     private final SettingsParser settingsParser;
     private final AuthenticationContext authenticationContext;
+    private final PushTranslation pushTranslation = new PushTranslation();
+    private final HookResults hookResults = new HookResults();
 
     @Inject
     public ConventionalCommitsHook(
@@ -55,24 +52,31 @@ public class ConventionalCommitsHook implements PreRepositoryHook<RepositoryPush
     @Override
     public RepositoryHookResult preUpdate(
             @Nonnull PreRepositoryHookContext context, @Nonnull RepositoryPushHookRequest push) {
-        var pusherTerminal = PusherTerminal.of(push);
+        var pusherTerminal = PusherTerminal.of(push, CheckedSubject.COMMIT_MESSAGES);
+        var onFailure = FailureMode.OPEN;
         try {
-            if (isGitPush(push)) {
+            if (pushTranslation.isGitPush(push)) {
+                var policy = pushPolicy(context, push);
+                onFailure = policy.onFailure();
                 checkPush
-                        .start(pushedRefs(push), pusherName(), pushPolicy(context, push), pusherTerminal)
+                        .start(
+                                pushTranslation.pushedRefs(push),
+                                pushTranslation.pusherName(authenticationContext),
+                                policy,
+                                pusherTerminal)
                         .ifPresent(pushedCommitsCheck -> context.registerCommitCallback(
-                                new PushedCommitsListener(pushedCommitsCheck, pusherTerminal),
+                                new PushedCommitsListener(pushedCommitsCheck, pusherTerminal, policy.onFailure()),
                                 RepositoryHookCommitFilter.ADDED_TO_REPOSITORY));
             }
+            return RepositoryHookResult.accepted();
         } catch (RuntimeException e) {
             log.error(
-                    "git-commit-sentinel-bitbucket failed on a push to {}/{}; accepting it",
-                    push.getRepository().getProject().getKey(),
-                    push.getRepository().getSlug(),
+                    "git-commit-sentinel-bitbucket failed on a push to {} (onFailure: {})",
+                    pushTranslation.repositoryName(push),
+                    onFailure,
                     e);
-            pusherTerminal.internalErrorWarning();
+            return hookResults.afterInternalError(onFailure, pusherTerminal);
         }
-        return RepositoryHookResult.accepted();
     }
 
     @Override
@@ -80,35 +84,13 @@ public class ConventionalCommitsHook implements PreRepositoryHook<RepositoryPush
         settingsParser.pushPolicy(settings.asMap(), errors::addFieldError);
     }
 
-    private boolean isGitPush(RepositoryPushHookRequest push) {
-        return push.getTrigger() == StandardRepositoryHookTrigger.REPO_PUSH;
-    }
-
-    private List<PushedRef> pushedRefs(RepositoryPushHookRequest push) {
-        return push.getRefChanges().stream().map(this::pushedRef).toList();
-    }
-
-    private PushedRef pushedRef(RefChange change) {
-        var ref = change.getRef();
-        return new PushedRef(
-                ref.getId(),
-                ref.getDisplayId(),
-                ref.getType() == StandardRefType.BRANCH,
-                change.getType() == RefChangeType.DELETE);
-    }
-
-    private Optional<String> pusherName() {
-        return Optional.ofNullable(authenticationContext.getCurrentUser()).map(ApplicationUser::getName);
-    }
-
     private PushPolicy pushPolicy(PreRepositoryHookContext context, RepositoryPushHookRequest push) {
         return settingsParser.pushPolicy(
                 context.getSettings().asMap(),
                 (key, problem) -> log.warn(
-                        "Ignoring invalid git-commit-sentinel-bitbucket setting {} on {}/{}: {}",
+                        "Ignoring invalid git-commit-sentinel-bitbucket setting {} on {}: {}",
                         key,
-                        push.getRepository().getProject().getKey(),
-                        push.getRepository().getSlug(),
+                        pushTranslation.repositoryName(push),
                         problem));
     }
 }

@@ -86,8 +86,8 @@ class CodingRulesTest {
         // given
         var rule = noClasses()
                 .that(describe(
-                        "are not PusherTerminal, SettingsParser or ControlCharacters",
-                        javaClass -> !Set.of("PusherTerminal", "SettingsParser", "ControlCharacters")
+                        "are not PusherTerminal, SettingValues or ControlCharacters",
+                        javaClass -> !Set.of("PusherTerminal", "SettingValues", "ControlCharacters")
                                 .contains(javaClass
                                         .getEnclosingClass()
                                         .orElse(javaClass)

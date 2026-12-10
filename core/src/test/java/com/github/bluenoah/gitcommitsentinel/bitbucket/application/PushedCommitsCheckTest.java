@@ -86,7 +86,8 @@ class PushedCommitsCheckTest {
     @Test
     void mergeCommitsAreAlwaysSkipped() {
         // when
-        sut.check(new PushedCommit("abc1234", "Merge branch 'main'", 2, "refs/heads/feature/x", "feature/x"));
+        sut.check(new PushedCommit(
+                "abc1234def", "abc1234", "Merge branch 'main'", 2, "refs/heads/feature/x", "feature/x"));
         var verdict = sut.finish();
 
         // then

@@ -13,9 +13,12 @@ import com.atlassian.bitbucket.hook.repository.RepositoryPushHookRequest;
 import com.atlassian.bitbucket.project.Project;
 import com.atlassian.bitbucket.repository.MinimalRef;
 import com.atlassian.bitbucket.repository.Repository;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.outbound.CheckedSubject;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.outbound.PusherTerminal;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.CheckPush;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.FailureMode;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushPolicy;
+import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushScope;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushedRef;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleConfig;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleSet;
@@ -34,14 +37,14 @@ class PushedCommitsListenerTest {
     private static final String FEATURE = "refs/heads/feature/x";
 
     private final StringWriter terminalOutput = new StringWriter();
-    private final PushedCommitsListener sut =
-            pushedCommitsListener(PusherTerminal.of(pushWithTerminal(terminalOutput)));
+    private final PushedCommitsListener sut = pushedCommitsListener(
+            PusherTerminal.of(pushWithTerminal(terminalOutput), CheckedSubject.COMMIT_MESSAGES), FailureMode.OPEN);
 
-    private PushedCommitsListener pushedCommitsListener(PusherTerminal pusherTerminal) {
+    private PushedCommitsListener pushedCommitsListener(PusherTerminal pusherTerminal, FailureMode onFailure) {
         var policy = new PushPolicy(
-                PushPolicy.DEFAULT_FEATURE_BRANCH_PATTERN,
+                new PushScope(PushScope.DEFAULT_BRANCH_PATTERN, Set.of()),
                 new RuleConfig(RuleConfig.DEFAULT_ALLOWED_TYPES, RuleConfig.DEFAULT_HEADER_MAX_LENGTH, Map.of()),
-                Set.of());
+                onFailure);
         var pushedCommitsCheck = new CheckPush(RuleSet.standard())
                 .start(
                         List.of(new PushedRef(FEATURE, "feature/x", true, false)),
@@ -49,7 +52,7 @@ class PushedCommitsListenerTest {
                         policy,
                         pusherTerminal)
                 .orElseThrow();
-        return new PushedCommitsListener(pushedCommitsCheck, pusherTerminal);
+        return new PushedCommitsListener(pushedCommitsCheck, pusherTerminal, onFailure);
     }
 
     static RepositoryPushHookRequest pushWithTerminal(StringWriter terminalOutput) {
@@ -69,6 +72,7 @@ class PushedCommitsListenerTest {
     static CommitAddedDetails commit(String refId, String message, int parents) {
         var commit = mock(Commit.class);
         given(commit.getMessage()).willReturn(message);
+        given(commit.getId()).willReturn("abc1234def");
         given(commit.getDisplayId()).willReturn("abc1234");
         given(commit.getParents()).willReturn(Collections.nCopies(parents, mock(MinimalCommit.class)));
 
@@ -155,5 +159,28 @@ class PushedCommitsListenerTest {
         then(keepStreaming).isFalse();
         then(result).matches(RepositoryHookResult::isAccepted, "accepted");
         then(terminalOutput.toString()).contains("internal error");
+    }
+
+    @Test
+    void anUnexpectedFailureRejectsThePushWhenTheHookFailsClosed() {
+        // given
+        var sut = pushedCommitsListener(
+                PusherTerminal.of(pushWithTerminal(terminalOutput), CheckedSubject.COMMIT_MESSAGES),
+                FailureMode.CLOSED);
+        var broken = mock(CommitAddedDetails.class);
+        given(broken.getCommit()).willThrow(new IllegalStateException("boom"));
+
+        // when
+        var keepStreaming = sut.onCommitAdded(broken);
+        var result = sut.getResult();
+
+        // then
+        then(keepStreaming).isFalse();
+        then(result).matches(RepositoryHookResult::isRejected, "rejected");
+        then(result.getVetoes().get(0).getSummaryMessage()).isEqualTo("Push not checked");
+        then(result.getVetoes().get(0).getDetailedMessage()).isEqualTo("""
+                git-commit-sentinel-bitbucket could not check this push because of an internal error. \
+                Please tell your Bitbucket administrator.""");
+        then(terminalOutput.toString()).contains("error: commit messages were not checked", "the push is rejected");
     }
 }

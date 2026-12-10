@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>git-commit-sentinel-bitbucket — Conventional Commits for Bitbucket Data Center</title>
-<meta name="description" content="A Bitbucket Data Center 9.4 plugin that enforces Conventional Commits on push to feature branches, with the same rules and defaults as the git-commit-sentinel client hook.">
+<meta name="description" content="A Bitbucket Data Center 9.4 plugin that checks pushes to feature branches: commit messages against Conventional Commits, and files that must never reach the repository.">
 <link rel="canonical" href="https://blue-noah.github.io/git-commit-sentinel-bitbucket/">
 <meta name="google-site-verification" content="lh2DO8nHi15p2Zg-RoWXq8uD9NMqqZKIw-2VNPYeYZs">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="blue-noah">
 <meta property="og:title" content="git-commit-sentinel-bitbucket — Conventional Commits for Bitbucket Data Center">
-<meta property="og:description" content="A Bitbucket Data Center 9.4 plugin that enforces Conventional Commits on push to feature branches, with the same rules and defaults as the git-commit-sentinel client hook.">
+<meta property="og:description" content="A Bitbucket Data Center 9.4 plugin that checks pushes to feature branches: commit messages against Conventional Commits, and files that must never reach the repository.">
 <meta property="og:url" content="https://blue-noah.github.io/git-commit-sentinel-bitbucket/">
 <meta property="og:image" content="https://blue-noah.github.io/git-commit-sentinel-bitbucket/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -113,10 +113,12 @@
 <body>
 <main>
   <h1>git-commit-sentinel-bitbucket</h1>
-  <p class="tagline">A Bitbucket Data Center plugin that checks pushes to feature branches against Conventional Commits.</p>
+  <p class="tagline">A Bitbucket Data Center plugin that checks pushes to feature branches: commit messages against Conventional Commits, and files that must never reach the repository.</p>
   <span class="badge">Bitbucket Data Center 9.4 · Java 17 · off / warn / error per rule</span>
 
-  <p>The server-side twin of <a href="https://blue-noah.github.io/git-commit-sentinel/">git-commit-sentinel</a>:
+  <p>Two hooks, enabled one at a time as needed: <strong>Git Commit Sentinel for Bitbucket</strong> for commit messages,
+    <strong>Git Commit Sentinel for Bitbucket: files</strong> for files.</p>
+  <p>The commit messages hook is the server-side twin of <a href="https://blue-noah.github.io/git-commit-sentinel/">git-commit-sentinel</a>:
     same rules, same names, same defaults. The client hook gives feedback at commit time; this plugin enforces on push.</p>
 
   <h2>Install</h2>
@@ -167,7 +169,31 @@ remote: git-commit-sentinel-bitbucket:   warning: [description-period] descripti
     <tr><td><code>headerMaxLength</code></td><td>in characters</td></tr>
     <tr><td><code>rule-&lt;name&gt;</code></td><td><code>default</code> / <code>off</code> / <code>warn</code> / <code>error</code></td></tr>
     <tr><td><code>bypassUsers</code></td><td>usernames never checked, comma- or newline-separated</td></tr>
+    <tr><td><code>onFailure</code></td><td><code>open</code> (default: accept the push with a warning) or <code>closed</code> (reject it) when the hook fails</td></tr>
   </table>
+
+  <h2>Files</h2>
+  <pre><code>$ git push origin feature/login
+remote: git-commit-sentinel-bitbucket: 1a2b3c4 on feature/login: "feat: add config"
+remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
+ ! [remote rejected] feature/login -&gt; feature/login (pre-receive hook declined)</code></pre>
+  <p>Enable <strong>Git Commit Sentinel for Bitbucket: files</strong> the same way. A file added takes the rule's level,
+    a file modified is at most a warning, a file deleted is never reported. A file added and deleted in the same push is
+    still rejected: it stays in the history.</p>
+  <table>
+    <tr><th>Rule</th><th>Default</th><th>Checks</th></tr>
+    <tr><td><code>secrets</code></td><td>error</td><td>private keys, keystores, <code>.env</code>, credential files, Terraform state</td></tr>
+    <tr><td><code>dumps</code></td><td>error</td><td>heap, core and database dumps</td></tr>
+    <tr><td><code>build-output</code></td><td>error</td><td><code>target/</code>, <code>node_modules/</code>, compiled files, jars</td></tr>
+    <tr><td><code>local-files</code></td><td>warn</td><td>IDE, editor and OS files, logs, backups</td></tr>
+    <tr><td><code>custom</code></td><td>error</td><td>your <code>forbiddenPatterns</code></td></tr>
+    <tr><td><code>file-size</code></td><td>error</td><td>files above <code>maxFileSize</code> (10 MiB)</td></tr>
+    <tr><td><code>binary</code></td><td>error</td><td>binary files that are not PNG, JPEG, GIF, WebP, ICO or BMP images</td></tr>
+  </table>
+  <p>Its keys: <code>branchPattern</code>, <code>rule-&lt;name&gt;</code>, <code>modifiedFiles</code>,
+    <code>forbiddenPatterns</code> and <code>allowedPatterns</code> (gitignore-style globs, one per line),
+    <code>maxFileSize</code>, <code>maxCommits</code>, <code>maxFiles</code>, <code>bypassUsers</code>,
+    <code>onFailure</code>.</p>
 
   <h2>Exempt CI pushes</h2>
   <p>A push made with a project or repository HTTP access token comes from a bot user such as
