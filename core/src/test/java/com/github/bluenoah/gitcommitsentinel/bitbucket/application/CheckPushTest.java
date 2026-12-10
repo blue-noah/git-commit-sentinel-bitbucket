@@ -19,8 +19,8 @@ class CheckPushTest {
 
     private static final RuleConfig DEFAULTS =
             new RuleConfig(RuleConfig.DEFAULT_ALLOWED_TYPES, RuleConfig.DEFAULT_HEADER_MAX_LENGTH, Map.of());
-    private static final PushPolicy POLICY =
-            new PushPolicy(PushPolicy.DEFAULT_FEATURE_BRANCH_PATTERN, DEFAULTS, Set.of("CI-Bot"));
+    private static final PushPolicy POLICY = new PushPolicy(
+            new PushScope(PushScope.DEFAULT_BRANCH_PATTERN, Set.of("CI-Bot")), DEFAULTS, FailureMode.OPEN);
     private static final Optional<String> ALICE = Optional.of("alice");
 
     private final PushReport report = mock(PushReport.class);
@@ -39,7 +39,7 @@ class CheckPushTest {
     }
 
     static PushedCommit commit(String branchName, String message) {
-        return new PushedCommit("abc1234", message, 1, "refs/heads/%s".formatted(branchName), branchName);
+        return new PushedCommit("abc1234def", "abc1234", message, 1, "refs/heads/%s".formatted(branchName), branchName);
     }
 
     @Test
@@ -96,7 +96,8 @@ class CheckPushTest {
     @Test
     void theConfiguredBranchPatternDecidesWhatAFeatureBranchIs() {
         // given
-        var storiesToo = new PushPolicy(Pattern.compile("(feature|story)/.+"), DEFAULTS, Set.of());
+        var storiesToo = new PushPolicy(
+                new PushScope(Pattern.compile("(feature|story)/.+"), Set.of()), DEFAULTS, FailureMode.OPEN);
 
         // when
         var pushedCommitsCheck = sut.start(List.of(branch("story/ABC-1")), ALICE, storiesToo, report);

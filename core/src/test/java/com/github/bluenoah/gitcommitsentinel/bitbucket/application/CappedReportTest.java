@@ -23,8 +23,8 @@ class CappedReportTest {
 
     private void reportCommits(int count) {
         IntStream.range(0, count)
-                .forEach(
-                        i -> sut.violations(new PushedCommit("abc1234", "wip: x", 1, "refs/heads/f", "f"), TYPE_ERROR));
+                .forEach(i -> sut.violations(
+                        new PushedCommit("abc1234def", "abc1234", "wip: x", 1, "refs/heads/f", "f"), TYPE_ERROR));
     }
 
     @Test

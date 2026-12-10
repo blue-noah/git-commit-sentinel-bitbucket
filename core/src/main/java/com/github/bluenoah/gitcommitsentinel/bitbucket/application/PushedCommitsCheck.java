@@ -9,20 +9,20 @@ public final class PushedCommitsCheck {
 
     private final RuleSet ruleSet;
     private final RuleConfig ruleConfig;
-    private final Set<String> featureBranchRefIds;
+    private final Set<String> checkedRefIds;
     private final CappedReport report;
 
     private int commitsWithErrors;
 
-    PushedCommitsCheck(RuleSet ruleSet, RuleConfig ruleConfig, Set<String> featureBranchRefIds, PushReport report) {
+    PushedCommitsCheck(RuleSet ruleSet, RuleConfig ruleConfig, Set<String> checkedRefIds, PushReport report) {
         this.ruleSet = ruleSet;
         this.ruleConfig = ruleConfig;
-        this.featureBranchRefIds = featureBranchRefIds;
+        this.checkedRefIds = checkedRefIds;
         this.report = new CappedReport(report);
     }
 
     public void check(PushedCommit commit) {
-        if (!isChecked(commit)) {
+        if (!commit.isCheckedOn(checkedRefIds)) {
             return;
         }
         var violations = ruleSet.violationsOf(commit.message(), ruleConfig);
@@ -38,9 +38,5 @@ public final class PushedCommitsCheck {
     public PushVerdict finish() {
         report.close();
         return new PushVerdict(commitsWithErrors);
-    }
-
-    private boolean isChecked(PushedCommit commit) {
-        return featureBranchRefIds.contains(commit.refId()) && !commit.isMerge();
     }
 }

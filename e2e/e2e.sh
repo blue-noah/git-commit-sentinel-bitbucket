@@ -6,9 +6,10 @@ SCM=${BB/:\/\//://admin:admin@}/scm
 AUTH=admin:admin
 PLUGIN=com.github.bluenoah.git-commit-sentinel-bitbucket
 HOOK=$PLUGIN:git-commit-sentinel-bitbucket-hook
+FILES_HOOK=$PLUGIN:git-commit-sentinel-bitbucket-files-hook
 WORK=$(mktemp -d)
 PASS=0; FAIL=0
-RUN=$(date +%H%M%S); P=T$RUN; P2=U$RUN   # fresh projects every run
+RUN=$(date +%H%M%S); P=T$RUN; P2=U$RUN; P3=V$RUN   # fresh projects every run
 
 ok()   { echo "PASS: $1"; PASS=$((PASS+1)); }
 ko()   { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
@@ -17,8 +18,8 @@ api()  { curl -s -u $AUTH -H 'Content-Type: application/json' "$@"; }
 echo "== plugin state"
 api "$BB/rest/plugins/1.0/$PLUGIN-key" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("enabled:", d.get("enabled"), [(m["key"], m["enabled"]) for m in d.get("modules",[])])'
 
-for p in $P $P2; do api -X POST "$BB/rest/api/1.0/projects" -d "{\"key\":\"$p\",\"name\":\"$p\"}" >/dev/null; done
-for r in $P/demo $P/other $P2/free; do api -X POST "$BB/rest/api/1.0/projects/${r%/*}/repos" -d "{\"name\":\"${r#*/}\"}" >/dev/null; done
+for p in $P $P2 $P3; do api -X POST "$BB/rest/api/1.0/projects" -d "{\"key\":\"$p\",\"name\":\"$p\"}" >/dev/null; done
+for r in $P/demo $P/other $P2/free $P3/files $P3/mods $P3/root; do api -X POST "$BB/rest/api/1.0/projects/${r%/*}/repos" -d "{\"name\":\"${r#*/}\"}" >/dev/null; done
 
 clone() {
   local dir=$WORK/${1//\//_}
@@ -91,6 +92,100 @@ body=$(api -w '\n%{http_code}' -X PUT "$BB/rest/api/1.0/projects/$P/settings/hoo
 code=$(tail -1 <<<"$body")
 [ "$code" = 400 ] && grep -q 'branchPattern' <<<"$body" && grep -q 'headerMaxLength' <<<"$body" && grep -q 'rule-type' <<<"$body" \
   && ok "invalid settings rejected (400, every field reported)" || { ko "invalid settings ($code)"; echo "$body" | head -5; }
+
+echo "== files hook: enabled on its own project (built-in defaults)"
+FR=$(clone $P3/files); MR=$(clone $P3/mods)
+files_settings() { api -X PUT "$BB/rest/api/1.0/projects/$P3/settings/hooks/$FILES_HOOK/settings" -d "$1" >/dev/null; }
+# push_files DIR BRANCH COMMAND...: new branch from main, COMMAND (run in DIR) makes the commits, push.
+push_files() {
+  local dir=$1 branch=$2; shift 2
+  git -C "$dir" checkout -q -B "$branch" origin/main
+  (cd "$dir" && "$@")
+  git -C "$dir" push -f origin "HEAD:refs/heads/$branch" 2>&1
+}
+commit_file() { # PATH GENERATOR...: write the generator's output to PATH and commit it
+  local path=$1; shift
+  mkdir -p "$(dirname "$path")"; "$@" > "$path"
+  git add -f "$path"; git commit -q -m "feat: add $path" -m "e2e $RANDOM$RANDOM"
+}
+text()    { echo "hello $RANDOM"; }
+binary()  { python3 -c 'import os,sys; sys.stdout.buffer.write(b"\0"+os.urandom(int(sys.argv[1])))' "${1:-4096}"; }
+png()     { python3 -c 'import os,sys; sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"+os.urandom(512))'; }
+zipfile() { python3 -c 'import io,sys,zipfile; b=io.BytesIO(); z=zipfile.ZipFile(b,"w"); z.writestr("a.txt","x"*100); z.close(); sys.stdout.buffer.write(b.getvalue())'; }
+big_text(){ python3 -c 'import sys; sys.stdout.write(("a"*79+"\n")*(2*1024*1024//80+1))'; }
+add_then_remove_env() { commit_file .env text; git rm -q .env; git commit -q -m "chore: remove .env"; }
+two_commits() { commit_file a.txt text; commit_file b.txt text; }
+
+out=$(push_files "$FR" feature/f0 commit_file .env text);   expect "files hook not enabled: anything goes" 0 "" "$out" $?
+api -X PUT "$BB/rest/api/1.0/projects/$P3/settings/hooks/$FILES_HOOK/enabled" -d '{}' >/dev/null
+out=$(push_files "$FR" feature/f1 commit_file .env text);   expect "secret rejected" 1 'error: \[secrets\] .env matches' "$out" $?
+grep -q 'Remove them from the history' <<<"$out" && ok "rejection says to remove it from the history" || ko "no history advice"
+out=$(push_files "$FR" feature/f2 add_then_remove_env);     expect "added then removed in the same push still rejected" 1 'error: \[secrets\]' "$out" $?
+out=$(push_files "$FR" feature/f3 commit_file src/App.java text); expect "ordinary file accepted" 0 "" "$out" $?
+out=$(push_files "$FR" feature/f4 commit_file .DS_Store text);    expect "local file warned, push accepted" 0 'warning: \[local-files\]' "$out" $?
+out=$(push_files "$FR" feature/f5 commit_file lib/tool.bin binary); expect "binary that is not an image rejected" 1 'error: \[binary\]' "$out" $?
+out=$(push_files "$FR" feature/f6 commit_file img/logo.png png);  expect "real image accepted" 0 "" "$out" $?
+out=$(push_files "$FR" feature/f7 commit_file img/fake.png zipfile); expect "zip renamed to .png rejected" 1 'error: \[binary\]' "$out" $?
+out=$(push_files "$FR" bugfix/f8 commit_file .env text);    expect "files: non-feature branch ignored" 0 "" "$out" $?
+
+echo "== files hook: settings"
+files_settings '{"maxFileSize":"1"}'
+out=$(push_files "$FR" feature/f9 commit_file docs/big.txt big_text); expect "file above max size rejected" 1 'error: \[file-size\] docs/big.txt is 2.1 MiB, above the limit of 1 MiB' "$out" $?
+files_settings '{"allowedPatterns":"*.bin"}'
+out=$(push_files "$FR" feature/f10 commit_file lib/tool.bin binary); expect "allowed pattern exempts a binary" 0 "" "$out" $?
+files_settings '{"forbiddenPatterns":"*.sql"}'
+out=$(push_files "$FR" feature/f11 commit_file db/dump.sql text); expect "forbidden pattern rejected by the custom rule" 1 'error: \[custom\] db/dump.sql matches "\*.sql"' "$out" $?
+files_settings '{"bypassUsers":"admin"}'
+out=$(push_files "$FR" feature/f12 commit_file .env text);  expect "files: bypass user not checked" 0 'file checks skipped for admin (bypass)' "$out" $?
+files_settings '{"maxCommits":"1"}'
+out=$(push_files "$FR" feature/f13 two_commits);            expect "past the limit, failing open: accepted with a warning" 0 'warning: files were not all checked' "$out" $?
+files_settings '{"maxCommits":"1","onFailure":"closed"}'
+out=$(push_files "$FR" feature/f14 two_commits);            expect "past the limit, failing closed: rejected" 1 'error: files were not all checked' "$out" $?
+
+echo "== files hook: a commit that changes more files than Bitbucket lists (page.max.changes)"
+many_files() { mkdir -p many; for i in $(seq 1 1500); do echo "$i" > "many/f$i.txt"; done; mkdir -p zz; echo x > zz/.env; git add -f many zz; git commit -q -m "feat: many files"; }
+files_settings '{}'
+out=$(push_files "$FR" feature/f17 many_files);   expect "a commit past what Bitbucket lists, failing open: accepted with a warning" 0 'more files than Bitbucket lists' "$out" $?
+files_settings '{"onFailure":"closed"}'
+out=$(push_files "$FR" feature/f18 many_files);   expect "a commit past what Bitbucket lists, failing closed: rejected" 1 'error: files were not all checked' "$out" $?
+
+echo "== files hook: cost of reading the first bytes of a large binary"
+files_settings '{"rule-file-size":"off"}'
+start=$(date +%s); out=$(push_files "$FR" feature/f15 commit_file lib/small.bin binary 1048576); code=$?; small=$(( $(date +%s) - start ))
+expect "1 MiB binary rejected" 1 'error: \[binary\]' "$out" $code
+start=$(date +%s); out=$(push_files "$FR" feature/f16 commit_file lib/large.bin binary 209715200); code=$?; large=$(( $(date +%s) - start ))
+expect "200 MiB binary rejected" 1 'error: \[binary\] lib/large.bin' "$out" $code
+echo "    push time: 1 MiB ${small}s, 200 MiB ${large}s (includes the upload)"
+
+echo "== files hook: modifications and deletions"
+files_settings '{}'
+git -C "$MR" checkout -q main; (cd "$MR" && commit_file .env text && commit_file lib/old.bin binary); git -C "$MR" push -q origin HEAD:main 2>/dev/null; git -C "$MR" fetch -q origin
+edit_env()   { text >> .env; git commit -q -am "fix: edit env"; }
+edit_bin()   { binary > lib/old.bin; git commit -q -am "fix: edit bin"; }
+delete_env() { git rm -q .env; git commit -q -m "chore: remove env"; }
+out=$(push_files "$MR" feature/m1 edit_env);   expect "editing a forbidden file only warns" 0 'warning: \[secrets\]' "$out" $?
+out=$(push_files "$MR" feature/m2 edit_bin);   expect "editing a binary only warns" 0 'warning: \[binary\]' "$out" $?
+out=$(push_files "$MR" feature/m3 delete_env); expect "deleting a forbidden file accepted silently" 0 "" "$out" $?
+grep -q 'git-commit-sentinel-bitbucket' <<<"$out" && ko "deletion was reported" || ok "deletion not reported"
+
+echo "== files hook: the first commit of a new repository"
+RR=$WORK/root; git init -q "$RR"; git -C "$RR" config user.email t@example.com; git -C "$RR" config user.name Tester
+(cd "$RR" && commit_file .env text)
+out=$(git -C "$RR" push "$SCM/$(echo $P3 | tr A-Z a-z)/root.git" HEAD:refs/heads/feature/root 2>&1); expect "root commit checked" 1 'error: \[secrets\]' "$out" $?
+
+echo "== both hooks enabled"
+api -X PUT "$BB/rest/api/1.0/projects/$P3/settings/hooks/$HOOK/enabled" -d '{}' >/dev/null
+out=$(git -C "$FR" checkout -q -B feature/both origin/main; cd "$FR"; echo x > .env; git add -f .env; git commit -q -m "wip: stuff"; git push -f origin HEAD:refs/heads/feature/both 2>&1)
+expect "both hooks report on the same push" 1 'error: \[type\]' "$out" $?
+grep -q 'error: \[secrets\]' <<<"$out" && ok "files hook reports too" || ko "files hook silent with both enabled"
+
+echo "== files hook: settings validation (REST)"
+body=$(api -w '\n%{http_code}' -X PUT "$BB/rest/api/1.0/projects/$P3/settings/hooks/$FILES_HOOK/settings" -d '{"forbiddenPatterns":"[abc","maxFileSize":"x","modifiedFiles":"error","onFailure":"sometimes"}')
+code=$(tail -1 <<<"$body")
+[ "$code" = 400 ] && grep -q 'forbiddenPatterns' <<<"$body" && grep -q 'maxFileSize' <<<"$body" && grep -q 'modifiedFiles' <<<"$body" && grep -q 'onFailure' <<<"$body" \
+  && ok "invalid files settings rejected (400, every field reported)" || { ko "invalid files settings ($code)"; echo "$body" | head -5; }
+body=$(api -w '\n%{http_code}' -X PUT "$BB/rest/api/1.0/projects/$P3/settings/hooks/$HOOK/settings" -d '{"onFailure":"closed"}')
+[ "$(tail -1 <<<"$body")" = 200 ] && ok "commit messages hook accepts onFailure" || { ko "onFailure on messages hook"; echo "$body" | head -5; }
 
 echo
 echo "PASSED $PASS, FAILED $FAIL"

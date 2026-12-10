@@ -11,6 +11,7 @@ import static org.mockito.BDDMockito.mock;
 import static org.mockito.BDDMockito.never;
 
 import com.atlassian.bitbucket.auth.AuthenticationContext;
+import com.atlassian.bitbucket.hook.repository.CommitAddedDetails;
 import com.atlassian.bitbucket.hook.repository.PreRepositoryHookCommitCallback;
 import com.atlassian.bitbucket.hook.repository.PreRepositoryHookContext;
 import com.atlassian.bitbucket.hook.repository.RepositoryHookCommitFilter;
@@ -217,6 +218,37 @@ class ConventionalCommitsHookTest {
         // then
         then(result).matches(RepositoryHookResult::isAccepted, "accepted");
         then(terminalOutput.toString()).contains("internal error");
+    }
+
+    @Test
+    void aFailureAfterReadingTheSettingsRejectsThePushWhenTheHookFailsClosed() {
+        // given
+        givenHookSettings(Map.of("onFailure", "closed"));
+        given(authenticationContext.getCurrentUser()).willThrow(new IllegalStateException("directory down"));
+
+        // when
+        var result = sut.preUpdate(context, push(branch("feature/x", RefChangeType.UPDATE)));
+
+        // then
+        then(result).matches(RepositoryHookResult::isRejected, "rejected");
+        then(terminalOutput.toString()).contains("error: commit messages were not checked");
+    }
+
+    @Test
+    void theFailureModeReachesTheListener() {
+        // given
+        givenHookSettings(Map.of("onFailure", "closed"));
+        sut.preUpdate(context, push(branch("feature/x", RefChangeType.UPDATE)));
+        var callback = registeredCallback();
+        var broken = mock(CommitAddedDetails.class);
+        given(broken.getCommit()).willThrow(new IllegalStateException("boom"));
+
+        // when
+        callback.onCommitAdded(broken);
+        var result = callback.getResult();
+
+        // then
+        then(result).matches(RepositoryHookResult::isRejected, "rejected");
     }
 
     @Test

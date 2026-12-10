@@ -46,7 +46,14 @@ public final class CodingRules {
             .and()
             .areDeclaredInClassesThat(describe(
                     "are shared between pushes",
-                    owner -> !Set.of("PushedCommitsCheck", "CappedReport", "PushedCommitsListener")
+                    owner -> !Set.of(
+                                    "PushedCommitsCheck",
+                                    "PushedFilesCheck",
+                                    "CappedReport",
+                                    "PushedCommitsListener",
+                                    "PushedFilesListener",
+                                    "FirstBytes",
+                                    "ChangesStream")
                             .contains(owner.getSimpleName())))
             .should()
             .beFinal();

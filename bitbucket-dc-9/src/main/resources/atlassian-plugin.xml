@@ -20,4 +20,18 @@
             <directory location="/static/"/>
         </config-form>
     </repository-hook>
+
+    <repository-hook key="git-commit-sentinel-bitbucket-files-hook" name="Git Commit Sentinel for Bitbucket: files"
+                     class="com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.inbound.FilesHook">
+        <description>Rejects pushes that add forbidden, oversized or binary files that are not images.</description>
+        <scopes>
+            <scope>project</scope>
+            <scope>repository</scope>
+        </scopes>
+        <validator>com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.inbound.FilesHook</validator>
+        <config-form name="Git Commit Sentinel for Bitbucket: files" key="git-commit-sentinel-bitbucket-files-hook-config">
+            <view>com.github.bluenoah.gitcommitsentinel.bitbucket.filesHookForm</view>
+            <directory location="/static/"/>
+        </config-form>
+    </repository-hook>
 </atlassian-plugin>

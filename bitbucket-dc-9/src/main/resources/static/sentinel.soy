@@ -45,6 +45,78 @@
         {param config: $config /}
         {param errors: $errors /}
     {/call}
+    {call .onFailure}{param config: $config /}{param errors: $errors /}{/call}
+{/template}
+
+/**
+ * @param config
+ * @param? errors
+ */
+{template .filesHookForm}
+    <p>Blank fields and <em>default</em> levels use the built-in defaults.</p>
+    {call .text}
+        {param name: 'branchPattern' /}
+        {param label: 'Checked branch regex' /}
+        {param description: 'Java regular expression matched against the whole branch name, without refs/heads/. Default: feature/.+' /}
+        {param config: $config /}
+        {param errors: $errors /}
+    {/call}
+
+    <fieldset>
+        <legend><span>Rule levels</span></legend>
+        {call .level}{param rule: 'secrets' /}{param description: 'private keys, keystores, .env, .env.local, credential files, Terraform state (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'dumps' /}{param description: 'heap, core and database dumps (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'build-output' /}{param description: 'target/, node_modules/, compiled files, jars (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'local-files' /}{param description: 'IDE, editor and OS files, logs, backups, merge leftovers (default: warn)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'custom' /}{param description: 'the forbidden patterns below (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'file-size' /}{param description: 'files above the max file size (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'binary' /}{param description: 'binary files that are not images (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+    </fieldset>
+
+    {call .modifiedFiles}{param config: $config /}{param errors: $errors /}{/call}
+    {call .textarea}
+        {param name: 'forbiddenPatterns' /}
+        {param label: 'Forbidden patterns' /}
+        {param description: 'Gitignore-style globs, one per line, reported by the custom rule (e.g. *.sql).' /}
+        {param config: $config /}
+        {param errors: $errors /}
+    {/call}
+    {call .textarea}
+        {param name: 'allowedPatterns' /}
+        {param label: 'Allowed patterns' /}
+        {param description: 'Gitignore-style globs, one per line, exempt from every rule but the file size; added to the built-in ones (*.pub and the Gradle and Maven wrapper jars).' /}
+        {param config: $config /}
+        {param errors: $errors /}
+    {/call}
+    {call .text}
+        {param name: 'maxFileSize' /}
+        {param label: 'Max file size' /}
+        {param description: 'MiB. Default: 10' /}
+        {param config: $config /}
+        {param errors: $errors /}
+    {/call}
+    {call .text}
+        {param name: 'maxCommits' /}
+        {param label: 'Max commits per push' /}
+        {param description: 'Commits checked per push; past it, the push is handled as a failure. Default: 500' /}
+        {param config: $config /}
+        {param errors: $errors /}
+    {/call}
+    {call .text}
+        {param name: 'maxFiles' /}
+        {param label: 'Max files per push' /}
+        {param description: 'Changed files checked per push; past it, the push is handled as a failure. Default: 5000' /}
+        {param config: $config /}
+        {param errors: $errors /}
+    {/call}
+    {call .textarea}
+        {param name: 'bypassUsers' /}
+        {param label: 'Bypass users' /}
+        {param description: 'Usernames never checked, one per line (e.g. CI or release accounts).' /}
+        {param config: $config /}
+        {param errors: $errors /}
+    {/call}
+    {call .onFailure}{param config: $config /}{param errors: $errors /}{/call}
 {/template}
 
 /**
@@ -98,6 +170,42 @@
         </select>
         <div class="description">{$description}</div>
         {call .error}{param name: $name /}{param errors: $errors /}{/call}
+    </div>
+{/template}
+
+/**
+ * @param config
+ * @param? errors
+ */
+{template .modifiedFiles private="true"}
+    {let $value: $config['modifiedFiles'] ?: 'default' /}
+    <div class="field-group">
+        <label for="modifiedFiles">Modified files</label>
+        <select class="select" id="modifiedFiles" name="modifiedFiles">
+            <option value="default" {if $value == 'default'}selected{/if}>default</option>
+            <option value="off" {if $value == 'off'}selected{/if}>off</option>
+            <option value="warn" {if $value == 'warn'}selected{/if}>warn</option>
+        </select>
+        <div class="description">Level for edits to a file that breaks a rule: never more than a warning (default: warn)</div>
+        {call .error}{param name: 'modifiedFiles' /}{param errors: $errors /}{/call}
+    </div>
+{/template}
+
+/**
+ * @param config
+ * @param? errors
+ */
+{template .onFailure private="true"}
+    {let $value: $config['onFailure'] ?: 'default' /}
+    <div class="field-group">
+        <label for="onFailure">On failure</label>
+        <select class="select" id="onFailure" name="onFailure">
+            <option value="default" {if $value == 'default'}selected{/if}>default</option>
+            <option value="open" {if $value == 'open'}selected{/if}>open</option>
+            <option value="closed" {if $value == 'closed'}selected{/if}>closed</option>
+        </select>
+        <div class="description">When the hook fails or the push goes past its limits: open accepts the push with a warning, closed rejects it (default: open)</div>
+        {call .error}{param name: 'onFailure' /}{param errors: $errors /}{/call}
     </div>
 {/template}
 

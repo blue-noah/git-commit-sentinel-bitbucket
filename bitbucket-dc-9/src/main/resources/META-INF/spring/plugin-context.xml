@@ -14,4 +14,11 @@
     <bean class="com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.inbound.settings.SettingsParser">
         <constructor-arg ref="ruleSet"/>
     </bean>
+    <bean id="fileRuleSet" class="com.github.bluenoah.gitcommitsentinel.bitbucket.domain.FileRuleSet" factory-method="standard"/>
+    <bean class="com.github.bluenoah.gitcommitsentinel.bitbucket.application.CheckPushedFiles">
+        <constructor-arg ref="fileRuleSet"/>
+    </bean>
+    <bean class="com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.inbound.settings.FilesSettingsParser">
+        <constructor-arg ref="fileRuleSet"/>
+    </bean>
 </beans>
