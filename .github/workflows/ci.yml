@@ -50,6 +50,8 @@ jobs:
 
   e2e:
     # A real Bitbucket per version, in a pod (e2e/run.sh): the production version and the latest 9.4 patch.
+    # After test, so that test saves the Maven cache: it resolves every plugin, e2e only those of mvn package.
+    needs: test
     runs-on: ubuntu-24.04 # pinned: it ships Podman, and ubuntu-latest moves to 26.04 in November 2026
     strategy:
       fail-fast: false
