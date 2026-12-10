@@ -10,11 +10,18 @@
 ![Java 17](https://img.shields.io/badge/Java-17-informational)
 ![Bitbucket Data Center 9.4](https://img.shields.io/badge/Bitbucket%20Data%20Center-9.4-informational)
 
-A Bitbucket Data Center 9.4 plugin that checks commits pushed to feature
-branches against [Conventional Commits](https://www.conventionalcommits.org/),
-with independently configurable `off`/`warn`/`error` levels per rule.
+A Bitbucket Data Center 9.4 plugin that checks what is pushed to feature
+branches, with independently configurable `off`/`warn`/`error` levels per rule.
+It has two hooks, enabled one at a time as needed
+([ADR 0010](docs/adr/0010-one-plugin-one-hook-per-concern.md)):
 
-It is the server-side twin of
+- **Git Commit Sentinel for Bitbucket** checks commit messages against
+  [Conventional Commits](https://www.conventionalcommits.org/).
+- **Git Commit Sentinel for Bitbucket: files** rejects files that must never
+  reach the repository: secrets, dumps, build output, oversized files and
+  binary files that are not images ([files hook](#files-hook)).
+
+The commit messages hook is the server-side twin of
 [git-commit-sentinel](https://github.com/blue-noah/git-commit-sentinel) (a
 client-side `commit-msg` hook): same rules, same names, same defaults. The
 client hook gives feedback at commit time; this plugin enforces on push.
@@ -43,8 +50,8 @@ remote: git-commit-sentinel-bitbucket:   warning: [description-period] descripti
 - Commit messages and branch names are shown as written, except for characters that could attack
   or deceive the reader (terminal escape sequences, carriage returns, bidirectional overrides,
   invisible characters): those are printed as a visible `\u{...}`.
-- If the plugin itself fails, the push is accepted and the error logged
-  ([fail-open](docs/adr/0005-fail-open.md)).
+- If the hook itself fails, the push is accepted with a warning and the error logged; set `onFailure`
+  to `closed` to reject it instead ([ADR 0012](docs/adr/0012-branches-limits-and-failure-mode-per-hook.md)).
 
 | Rule | Checks | Default |
 |---|---|---|
@@ -75,6 +82,7 @@ whole: its blank fields mean the built-in defaults, not the project's values.
 | Header max length (`headerMaxLength`) | in characters |
 | Rule levels (`rule-<name>`) | `default` / `off` / `warn` / `error` |
 | Bypass users (`bypassUsers`) | usernames, one per line (or comma-separated); never checked |
+| On failure (`onFailure`) | `default` / `open` (accept the push with a warning) / `closed` (reject it); default `open` |
 
 ### Exempting CI pushes made with an HTTP access token
 
@@ -109,6 +117,57 @@ Values can be JSON strings, numbers or booleans (`"headerMaxLength": 72` works);
 rejects arrays, so lists are comma-separated strings (`"bypassUsers": "ci-bot,release-bot"`).
 Invalid settings are rejected with `400` and the offending fields, from the UI
 and from REST alike.
+
+## Files hook
+
+The hook is **Git Commit Sentinel for Bitbucket: files** in *Settings → Hooks*, key
+`com.github.bluenoah.git-commit-sentinel-bitbucket:git-commit-sentinel-bitbucket-files-hook`; it is
+configured like the commit messages hook, on the project or the repository, from the UI or REST.
+On every `git push`, the files changed by every commit new to the repository on a checked branch are
+checked ([ADR 0011](docs/adr/0011-files-hook-forbidden-paths-and-size.md)):
+
+```text
+remote: git-commit-sentinel-bitbucket: 1a2b3c4 on feature/login: "feat: add config"
+remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
+remote: git-commit-sentinel-bitbucket:   error: [binary] lib/tool.bin is a binary file, not an image
+```
+
+- A file **added** (or copied, renamed) takes the rule's level. A file **modified** is at most a
+  warning, so files already in the repository never block a push. A file **deleted** is never reported.
+- A file added and deleted in the same push is still rejected: it would stay in the history. Squash
+  the commit that deletes it into the one that adds it.
+- When several rules match a file, the highest level is reported.
+- Merge commits, submodules, tags, branch deletions and other branches are never checked.
+
+| Rule | Checks | Default |
+|---|---|---|
+| `secrets` | private keys, keystores, `.env`, `.env.local`, `.env.*.local`, credential files, Terraform state | error |
+| `dumps` | heap, core and database dumps | error |
+| `build-output` | `target/`, `node_modules/`, `__pycache__/`, compiled files, jars | error |
+| `local-files` | IDE, editor and OS files, logs, backups, merge leftovers | warn |
+| `custom` | the forbidden patterns you set | error |
+| `file-size` | files above the max file size | error |
+| `binary` | binary files (with a NUL byte in their first 8000 bytes) that are not PNG, JPEG, GIF, WebP, ICO or BMP images, recognised by their signature | error |
+
+The built-in patterns are listed in [ADR 0013](docs/adr/0013-files-hook-configuration.md).
+Patterns are gitignore-style globs, case-insensitive: a name without `/` matches at any depth,
+a trailing `/` matches a directory at any depth, any other `/` anchors the pattern at the root,
+`**/` matches any depth. `*.pub` and the Gradle and Maven wrapper jars are always allowed.
+
+| Field (key) | Meaning |
+|---|---|
+| Checked branch regex (`branchPattern`) | as for the commit messages hook; default `feature/.+` |
+| Rule levels (`rule-<name>`) | `default` / `off` / `warn` / `error` |
+| Modified files (`modifiedFiles`) | `default` / `off` / `warn`: the level of edits to a file that breaks a rule; default `warn` |
+| Forbidden patterns (`forbiddenPatterns`) | globs, one per line, reported by the `custom` rule |
+| Allowed patterns (`allowedPatterns`) | globs, one per line, exempt from every rule but `file-size`; added to the built-in ones |
+| Max file size (`maxFileSize`) | MiB; default 10 |
+| Max commits / files per push (`maxCommits`, `maxFiles`) | past either, or past the changes Bitbucket lists per commit (`page.max.changes`, default 1000), the push is not all checked and is handled as a failure (see `onFailure`); errors found before still reject; defaults 500 and 5000 |
+| Bypass users (`bypassUsers`) | usernames, one per line (or comma-separated); never checked |
+| On failure (`onFailure`) | `default` / `open` / `closed`; default `open` |
+
+Only the size and the first 8000 bytes of an added file are read, never the whole file
+([ADR 0015](docs/adr/0015-files-hook-binary-files-other-than-images.md)).
 
 ## Build & test
 
@@ -181,10 +240,12 @@ split into Maven modules ([ADR 0008](docs/adr/0008-core-and-bitbucket-plugin-mod
 
 - `core/`
   - `domain` — the rules, plain Java.
-  - `application` — the push check use case, and the `PushReport` port it tells the developer through.
+  - `application` — the push check use cases, the `PushReport` port they tell the developer through, and the
+    `RepositoryFiles` port the files check reads changed files through.
 - `bitbucket-dc-9/`
-  - `adapter.inbound` — where Bitbucket calls in: the repository hook, the stream of pushed commits, the hook settings.
-  - `adapter.outbound` — where the application calls out: the pusher's terminal, implementing `PushReport`.
+  - `adapter.inbound` — where Bitbucket calls in: the repository hooks, the stream of pushed commits, the hook settings.
+  - `adapter.outbound` — where the application calls out: the pusher's terminal, implementing `PushReport`, and the
+    repository's files, implementing `RepositoryFiles`.
   - `adapter.text` — untrusted text on its way out (terminal, log, form), its control characters made visible.
 
 No third-party libraries bundled: the plugin jar embeds only `core`, and uses the APIs Bitbucket provides.

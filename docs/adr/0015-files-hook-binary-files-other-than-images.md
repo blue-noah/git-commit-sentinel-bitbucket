@@ -2,9 +2,10 @@
 
 ## Status
 
-Proposed, until the end-to-end test of [ADR 0011](0011-files-hook-forbidden-paths-and-size.md)
-also shows that `ContentService.streamFile` reads the pushed files during
-pre-receive, and that stopping after 8000 bytes keeps the cost constant.
+Accepted. The end-to-end test of [ADR 0011](0011-files-hook-forbidden-paths-and-size.md)
+shows that `ContentService.streamFile` reads the pushed files during
+pre-receive, and that stopping after 8000 bytes logs no error and adds no
+measurable time, even on a 200 MiB file.
 
 ## Context
 
