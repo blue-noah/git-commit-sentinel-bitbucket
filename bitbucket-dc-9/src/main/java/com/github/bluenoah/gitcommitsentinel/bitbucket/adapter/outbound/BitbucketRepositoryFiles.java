@@ -39,14 +39,15 @@ public final class BitbucketRepositoryFiles implements RepositoryFiles {
 
     @Override
     public byte[] firstBytes(String commitId, String path, int count) {
-        var firstBytes = new FirstBytes(count);
-        try {
-            contentService.streamFile(repository, commitId, path, contentType -> firstBytes);
-        } catch (RuntimeException streamStopped) {
-            if (!firstBytes.isFull()) {
-                throw streamStopped;
+        try (var firstBytes = new FirstBytes(count)) {
+            try {
+                contentService.streamFile(repository, commitId, path, contentType -> firstBytes);
+            } catch (RuntimeException streamStopped) {
+                if (!firstBytes.isFull()) {
+                    throw streamStopped;
+                }
             }
+            return firstBytes.bytes();
         }
-        return firstBytes.bytes();
     }
 }

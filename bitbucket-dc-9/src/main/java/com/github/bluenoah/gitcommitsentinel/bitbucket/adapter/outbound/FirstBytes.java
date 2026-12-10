@@ -28,6 +28,9 @@ final class FirstBytes extends OutputStream {
         }
     }
 
+    @Override
+    public void close() {}
+
     boolean isFull() {
         return length == buffer.length;
     }
