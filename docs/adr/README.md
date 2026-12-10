@@ -23,3 +23,4 @@ no decision.
 | [0012](0012-branches-limits-and-failure-mode-per-hook.md) | Branches, limits and failure mode, per hook (supersedes 0005) |
 | [0013](0013-files-hook-configuration.md) | Files hook configuration |
 | [0014](0014-content-checks-layered-by-cost.md) | Content checks, layered by cost (proposed) |
+| [0015](0015-files-hook-binary-files-other-than-images.md) | Files hook: binary files other than images (proposed) |
