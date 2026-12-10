@@ -196,6 +196,9 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
     <code>maxFileSize</code>, <code>maxCommits</code>, <code>maxFiles</code>, <code>bypassUsers</code>,
     <code>onFailure</code>.</p>
 
+  <p>The files hook adds about 6 ms per added file to a push; the commit messages hook, nothing measurable:
+    see the <a href="performance.html">performance report</a>.</p>
+
   <h2>Exempt CI pushes</h2>
   <p>A push made with a project or repository HTTP access token comes from a bot user such as
     <code>access-token-user/1/3</code>, one per project or repository. Put that name in <code>bypassUsers</code>:</p>

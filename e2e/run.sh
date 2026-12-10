@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # End-to-end tests against a real Bitbucket Data Center, in a pod (Atlassian's official image):
-# start it, install the plugin like an admin would (REST), run e2e.sh, tear it down.
+# start it, install the plugin like an admin would (REST), run e2e.sh (or the script given), tear it down.
 #
 #   e2e/run.sh                          # Bitbucket 9.4.13, the version the plugin is built against
 #   BITBUCKET_VERSION=9.4.26 e2e/run.sh # any other release
 #   KEEP=1 e2e/run.sh                   # leave Bitbucket running: http://localhost:7990, admin/admin
+#   e2e/run.sh e2e/perf.sh              # push timings instead of the tests (see perf.sh)
 #
 # Needs podman, curl, git, and the plugin jar (mvn package).
 set -euo pipefail
@@ -51,5 +52,5 @@ done
 curl -s -u admin:admin "$BB_URL/rest/plugins/1.0/$PLUGIN_KEY-key" | grep -q '"enabled":true' \
     || { echo "plugin not enabled" >&2; exit 1; }
 
-echo "== end-to-end tests (client $(git --version))"
-e2e/e2e.sh
+echo "== ${1:-e2e/e2e.sh} (client $(git --version))"
+"${1:-e2e/e2e.sh}"
