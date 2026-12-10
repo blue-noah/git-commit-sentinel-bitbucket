@@ -4,6 +4,8 @@ One file per significant decision, in the standard [ADR
 format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
 (Nygard): Status, Context, Decision, Consequences. Never edited after
 acceptance — a changed decision gets a new ADR that supersedes the old one.
+Renamed code (classes, packages, modules) is corrected in place: it changes
+no decision.
 
 | ADR | Decision |
 |---|---|
