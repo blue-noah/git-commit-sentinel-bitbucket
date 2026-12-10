@@ -21,9 +21,9 @@ can be shared by one plugin per major version.
 A Maven multi-module build, in parallel (`-T1C`):
 
 - `core`: `domain` and `application`, plain Java 17, no dependencies.
-- `bitbucket-plugin`: the Bitbucket 9.4 adapters, the plugin descriptor and
-  resources; artifact `git-commit-sentinel-bitbucket`, so the plugin key and
-  the jar name are unchanged.
+- `bitbucket-dc-9`: the Bitbucket 9.4 adapters, the plugin descriptor and
+  resources; artifact `git-commit-sentinel-bitbucket-dc-9`. The plugin key,
+  `com.github.bluenoah.git-commit-sentinel-bitbucket`, is unchanged.
 
 The plugin jar embeds `core` (AMPS unpacks it into the bundle). This amends ADR
 0002: still no third-party library is bundled, only this project's own code.
@@ -35,7 +35,7 @@ and 100% PIT mutation score; the plugin's gates cover the adapters only.
 
 - The compiler enforces that the core never depends on Bitbucket.
 - Supporting Bitbucket 10 means a second plugin module (e.g.
-  `bitbucket-10-plugin`) on the same `core`, with its own adapters, built
+  `bitbucket-dc-10`) on the same `core`, with its own adapters, built
   against `bitbucket-parent` 10 and Java 21.
 - PIT must run in the same Maven invocation as `verify`
   (`mvn verify org.pitest:pitest-maven:mutationCoverage`), so the reactor
