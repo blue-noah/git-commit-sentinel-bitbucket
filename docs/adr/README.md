@@ -16,3 +16,8 @@ acceptance — a changed decision gets a new ADR that supersedes the old one.
 | [0007](0007-hexagonal-architecture.md) | Hexagonal architecture |
 | [0008](0008-core-and-bitbucket-plugin-modules.md) | A core module and a Bitbucket plugin module |
 | [0009](0009-testing-strategy-and-quality-gates.md) | Testing strategy and quality gates |
+| [0010](0010-one-plugin-one-hook-per-concern.md) | One plugin, one hook per concern |
+| [0011](0011-files-hook-forbidden-paths-and-size.md) | Files hook: forbidden paths and file size, on every new commit (proposed) |
+| [0012](0012-scope-limits-and-failure-mode-per-hook.md) | Scope, limits and failure mode, per hook (supersedes 0005) |
+| [0013](0013-files-hook-configuration.md) | Files hook configuration: rules, patterns and levels |
+| [0014](0014-content-checks-layered-by-cost.md) | Content checks, layered by cost (proposed) |
