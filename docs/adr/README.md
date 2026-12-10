@@ -19,8 +19,8 @@ no decision.
 | [0008](0008-core-and-bitbucket-plugin-modules.md) | A core module and a Bitbucket plugin module |
 | [0009](0009-testing-strategy-and-quality-gates.md) | Testing strategy and quality gates |
 | [0010](0010-one-plugin-one-hook-per-concern.md) | One plugin, one hook per concern (amends 0004) |
-| [0011](0011-files-hook-forbidden-paths-and-size.md) | Files hook: forbidden paths and file size (proposed; amends 0001, 0002) |
+| [0011](0011-files-hook-forbidden-paths-and-size.md) | Files hook: forbidden paths and file size (amends 0001, 0002) |
 | [0012](0012-branches-limits-and-failure-mode-per-hook.md) | Branches, limits and failure mode, per hook (supersedes 0005) |
 | [0013](0013-files-hook-configuration.md) | Files hook configuration |
-| [0014](0014-content-checks-layered-by-cost.md) | Content checks, layered by cost (proposed) |
-| [0015](0015-files-hook-binary-files-other-than-images.md) | Files hook: binary files other than images (proposed) |
+| [0014](0014-content-checks-layered-by-cost.md) | Content checks, layered by cost |
+| [0015](0015-files-hook-binary-files-other-than-images.md) | Files hook: binary files other than images |
