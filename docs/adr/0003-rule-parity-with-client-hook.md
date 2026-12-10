@@ -23,7 +23,7 @@ developer's text as written, with only the characters that could attack or
 deceive the reader neutralized.
 
 Each rule is one small class implementing the sealed `Rule`, listed in
-`RuleSet.standard()`; the `rules` package has no Bitbucket dependency and is
+`RuleSet.standard()`; the `domain` package has no Bitbucket dependency and is
 tested in isolation.
 
 ## Consequences

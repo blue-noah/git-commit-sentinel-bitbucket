@@ -16,18 +16,20 @@ Bitbucket's API, and a Bitbucket API change would touch the decisions too.
 
 Three layers, one package each, with dependencies pointing inwards only:
 
-- `domain`: the rules, plain Java (the `rules` package of ADR 0003).
+- `domain`: the rules of ADR 0003, plain Java.
 - `application`: the `CheckPush` use case and `PushedCommitsCheck`, working on
-  their own types (`PushedRef`, `PushedCommit`, `SentinelConfig`,
+  their own types (`PushedRef`, `PushedCommit`, `PushPolicy`,
   `PushVerdict`) and telling the developer through the `PushReport` port.
 - `adapter`: everything that knows Bitbucket, split by direction.
-  - `adapter.inbound`, where Bitbucket calls in: `SentinelHook` turns a push into
+  - `adapter.inbound`, where Bitbucket calls in: `ConventionalCommitsHook` turns a push into
     the use case, `PushedCommitsListener` streams the commits into it,
     `SettingsParser` reads the hook settings.
   - `adapter.outbound`, where the application calls out: `PusherTerminal`
     implements `PushReport`.
+  - `adapter.text`: `ControlCharacters`, which neutralizes deceptive
+    characters in the developer's text; it depends on the JDK only.
 
-  The pusher's terminal belongs to a single push, so `SentinelHook` creates it
+  The pusher's terminal belongs to a single push, so `ConventionalCommitsHook` creates it
   for each push: an inbound adapter may depend on an outbound one, never the
   other way round.
 
