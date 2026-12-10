@@ -144,12 +144,14 @@ remote: git-commit-sentinel-bitbucket:   error: [binary] lib/tool.bin is a binar
 | `secrets` | private keys, keystores, `.env`, `.env.local`, `.env.*.local`, credential files, Terraform state | error |
 | `dumps` | heap, core and database dumps | error |
 | `build-output` | `target/`, `node_modules/`, `__pycache__/`, compiled files, jars | error |
-| `local-files` | IDE, editor and OS files, logs, backups, merge leftovers | warn |
+| `os-files` | `.DS_Store`, `Thumbs.db`, `desktop.ini` | error |
+| `local-files` | IDE and editor files, logs, backups, merge leftovers | warn |
 | `custom` | the forbidden patterns you set | error |
 | `file-size` | files above the max file size | error |
 | `binary` | binary files (with a NUL byte in their first 8000 bytes) that are not PNG, JPEG, GIF, WebP, ICO or BMP images, recognised by their signature | error |
 
-The built-in patterns are listed in [ADR 0013](docs/adr/0013-files-hook-configuration.md).
+The built-in patterns are listed in [ADR 0013](docs/adr/0013-files-hook-configuration.md) and
+[ADR 0016](docs/adr/0016-files-hook-os-files-rule.md).
 Patterns are gitignore-style globs, case-insensitive: a name without `/` matches at any depth,
 a trailing `/` matches a directory at any depth, any other `/` anchors the pattern at the root,
 `**/` matches any depth. `*.pub` and the Gradle and Maven wrapper jars are always allowed.

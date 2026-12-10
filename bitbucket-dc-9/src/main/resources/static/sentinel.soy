@@ -67,7 +67,8 @@
         {call .level}{param rule: 'secrets' /}{param description: 'private keys, keystores, .env, .env.local, credential files, Terraform state (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'dumps' /}{param description: 'heap, core and database dumps (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'build-output' /}{param description: 'target/, node_modules/, compiled files, jars (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
-        {call .level}{param rule: 'local-files' /}{param description: 'IDE, editor and OS files, logs, backups, merge leftovers (default: warn)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'os-files' /}{param description: '.DS_Store, Thumbs.db, desktop.ini (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'local-files' /}{param description: 'IDE and editor files, logs, backups, merge leftovers (default: warn)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'custom' /}{param description: 'the forbidden patterns below (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'file-size' /}{param description: 'files above the max file size (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'binary' /}{param description: 'binary files that are not images (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}

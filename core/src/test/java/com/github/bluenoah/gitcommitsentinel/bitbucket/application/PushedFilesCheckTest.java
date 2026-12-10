@@ -66,7 +66,7 @@ class PushedFilesCheckTest {
     void everyFileOfACommitIsReportedTogetherAndOneErrorRejects() {
         // given
         var c1 = commit("c1", FEATURE, 1);
-        repositoryFiles.commit("c1", added(".env"), added("src/App.java"), added(".DS_Store"));
+        repositoryFiles.commit("c1", added(".env"), added("src/App.java"), added("app.log"));
         var sut = sut();
 
         // when
@@ -82,13 +82,13 @@ class PushedFilesCheckTest {
                         c1,
                         List.of(
                                 new RuleViolation("secrets", Level.ERROR, ".env matches \".env\""),
-                                new RuleViolation("local-files", Level.WARN, ".DS_Store matches \".DS_Store\"")));
+                                new RuleViolation("local-files", Level.WARN, "app.log matches \"*.log\"")));
     }
 
     @Test
     void warningsAreReportedButDoNotReject() {
         // given
-        repositoryFiles.commit("c1", added(".DS_Store"));
+        repositoryFiles.commit("c1", added("app.log"));
         var sut = sut();
 
         // when

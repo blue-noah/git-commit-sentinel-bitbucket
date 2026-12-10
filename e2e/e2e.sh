@@ -122,7 +122,8 @@ out=$(push_files "$FR" feature/f1 commit_file .env text);   expect "secret rejec
 grep -q 'Remove them from the history' <<<"$out" && ok "rejection says to remove it from the history" || ko "no history advice"
 out=$(push_files "$FR" feature/f2 add_then_remove_env);     expect "added then removed in the same push still rejected" 1 'error: \[secrets\]' "$out" $?
 out=$(push_files "$FR" feature/f3 commit_file src/App.java text); expect "ordinary file accepted" 0 "" "$out" $?
-out=$(push_files "$FR" feature/f4 commit_file .DS_Store text);    expect "local file warned, push accepted" 0 'warning: \[local-files\]' "$out" $?
+out=$(push_files "$FR" feature/f4 commit_file .DS_Store text);    expect "operating system file rejected" 1 'error: \[os-files\] .DS_Store matches' "$out" $?
+out=$(push_files "$FR" feature/f4b commit_file logs/app.log text); expect "local file warned, push accepted" 0 'warning: \[local-files\]' "$out" $?
 out=$(push_files "$FR" feature/f5 commit_file lib/tool.bin binary); expect "binary that is not an image rejected" 1 'error: \[binary\]' "$out" $?
 out=$(push_files "$FR" feature/f6 commit_file img/logo.png png);  expect "real image accepted" 0 "" "$out" $?
 out=$(push_files "$FR" feature/f7 commit_file img/fake.png zipfile); expect "zip renamed to .png rejected" 1 'error: \[binary\]' "$out" $?

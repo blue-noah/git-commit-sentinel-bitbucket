@@ -103,6 +103,9 @@ class FileRuleSetTest {
             libs/guava.jar                      | build-output
             app.war                             | build-output
             app.ear                             | build-output
+            .DS_Store                           | os-files
+            img/Thumbs.db                       | os-files
+            desktop.ini                         | os-files
             """)
     void anAddedFileThatMatchesABuiltInPatternIsAnError(String path, String rule) {
         // when
@@ -118,9 +121,6 @@ class FileRuleSetTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                ".DS_Store",
-                "img/Thumbs.db",
-                "desktop.ini",
                 ".Main.java.swp",
                 "Main.java~",
                 ".idea/workspace.xml",
@@ -219,7 +219,7 @@ class FileRuleSetTest {
     @Test
     void aConfiguredLevelReplacesTheDefault() {
         // when
-        var violation = sut.violationOf(".DS_Store", ADDED, config(Map.of("local-files", Level.ERROR)), smallText());
+        var violation = sut.violationOf("app.log", ADDED, config(Map.of("local-files", Level.ERROR)), smallText());
 
         // then
         then(violation).map(RuleViolation::level).contains(Level.ERROR);
@@ -468,7 +468,8 @@ class FileRuleSetTest {
 
         // then
         then(ruleNames)
-                .containsExactly("secrets", "dumps", "build-output", "local-files", "custom", "file-size", "binary");
+                .containsExactly(
+                        "secrets", "dumps", "build-output", "os-files", "local-files", "custom", "file-size", "binary");
     }
 
     @Test

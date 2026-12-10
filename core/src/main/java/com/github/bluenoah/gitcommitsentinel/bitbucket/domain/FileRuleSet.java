@@ -70,12 +70,10 @@ public record FileRuleSet(List<PathRule> builtInPathRules, List<Glob> defaultAll
                                 "*.jar",
                                 "*.war",
                                 "*.ear"),
+                        PathRule.of("os-files", Level.ERROR, ".DS_Store", "Thumbs.db", "desktop.ini"),
                         PathRule.of(
                                 "local-files",
                                 Level.WARN,
-                                ".DS_Store",
-                                "Thumbs.db",
-                                "desktop.ini",
                                 "*.swp",
                                 "*~",
                                 ".idea/",
