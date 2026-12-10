@@ -185,7 +185,8 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
     <tr><td><code>secrets</code></td><td>error</td><td>private keys, keystores, <code>.env</code>, credential files, Terraform state</td></tr>
     <tr><td><code>dumps</code></td><td>error</td><td>heap, core and database dumps</td></tr>
     <tr><td><code>build-output</code></td><td>error</td><td><code>target/</code>, <code>node_modules/</code>, compiled files, jars</td></tr>
-    <tr><td><code>local-files</code></td><td>warn</td><td>IDE, editor and OS files, logs, backups</td></tr>
+    <tr><td><code>os-files</code></td><td>error</td><td><code>.DS_Store</code>, <code>Thumbs.db</code>, <code>desktop.ini</code></td></tr>
+    <tr><td><code>local-files</code></td><td>warn</td><td>IDE and editor files, logs, backups</td></tr>
     <tr><td><code>custom</code></td><td>error</td><td>your <code>forbiddenPatterns</code></td></tr>
     <tr><td><code>file-size</code></td><td>error</td><td>files above <code>maxFileSize</code> (10 MiB)</td></tr>
     <tr><td><code>binary</code></td><td>error</td><td>binary files that are not PNG, JPEG, GIF, WebP, ICO or BMP images</td></tr>
