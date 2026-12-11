@@ -1,253 +1,217 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Push performance — git-commit-sentinel-bitbucket</title>
-<meta name="description" content="How much time the commit messages hook and the files hook of git-commit-sentinel-bitbucket add to a git push on Bitbucket Data Center 9.4.">
-<link rel="canonical" href="https://blue-noah.github.io/git-commit-sentinel-bitbucket/performance.html">
-<style>
-  :root {
-    --bg: #ffffff;
-    --fg: #1a1a1a;
-    --muted: #6b7280;
-    --accent: #2563eb;
-    --border: #e5e7eb;
-    --code-bg: #f6f8fa;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--fg);
-    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  }
-  main {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 64px 24px 96px;
-  }
-  h1 { font-size: 2rem; margin: 0 0 4px; }
-  .tagline { color: var(--muted); margin: 0 0 20px; font-size: 1.05rem; }
-  .badge {
-    display: inline-block;
-    font-size: .8rem;
-    color: var(--muted);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 2px 10px;
-    margin-bottom: 24px;
-  }
-  h2 {
-    font-size: 1.05rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    color: var(--muted);
-    margin: 40px 0 12px;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 8px;
-  }
-  p { margin: 0 0 12px; }
-  pre {
-    background: var(--code-bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 14px 16px;
-    overflow-x: auto;
-    font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  .snippet { position: relative; margin: 0 0 12px; }
-  .snippet pre { margin: 0; padding-right: 72px; }
-  .snippet-label {
-    display: block;
-    font-size: .78rem;
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
-  .copy-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    font: 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    color: var(--muted);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 4px 8px;
-    cursor: pointer;
-  }
-  .copy-btn:hover { color: var(--fg); border-color: var(--muted); }
-  code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    background: var(--code-bg);
-    padding: .15em .4em;
-    border-radius: 4px;
-    font-size: .9em;
-  }
-  pre code { background: none; padding: 0; }
-  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  footer {
-    margin-top: 56px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
-    color: var(--muted);
-    font-size: .85rem;
-  }
-  h3 { font-size: 1rem; margin: 28px 0 8px; }
-  small { color: var(--muted); }
-  .matrix td, .matrix th { white-space: nowrap; }
-  .matrix { font-size: .88rem; }
-  .wide { overflow-x: auto; }
-  .back { font-size: .9rem; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Push performance · git-commit-sentinel-bitbucket</title>
+  <meta name="description" content="How much time each hook of git-commit-sentinel-bitbucket adds to a git push, measured on every commit to main.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@unocss/reset@66.14.0/tailwind.min.css"
+        integrity="sha384-0NwZrmU2sGbJDrU9K5fs3irsLGEnmmDgEDa3jL2QImj30P/MYkNV3UykGCPcRrRE" crossorigin="anonymous">
+  <script src="https://cdn.jsdelivr.net/npm/@unocss/runtime@66.14.0/uno.global.js"
+          integrity="sha384-oyrIcmtnBR2/apMRfWSK/hWZC6LexzxUhZ04l9RMBs6F+aCzp1zTOFNt3y0mr4Ld" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"
+          integrity="sha384-C2iskrW/uPW46KzOjrvJIQo4YkV8lkD+QS0CrDN18IIPIpT/g2USu8bTP3nvmIAD" crossorigin="anonymous"></script>
 </head>
-<body>
-<main>
-  <p class="back"><a href="./">← git-commit-sentinel-bitbucket</a></p>
-  <h1>Push performance</h1>
-  <p class="tagline">How much time each hook of git-commit-sentinel-bitbucket adds to a <code>git push</code>, measured on December 10, 2026.</p>
+<body class="bg-white text-neutral-900 font-sans text-sm leading-relaxed">
+<main class="max-w-3xl mx-auto px-4 py-10 space-y-10">
+  <header class="space-y-2">
+    <a href="./" class="text-neutral-500 hover:text-neutral-900">← git-commit-sentinel-bitbucket</a>
+    <h1 class="text-2xl font-semibold">Push performance</h1>
+    <p class="text-neutral-600">
+      How much time each hook adds to a git push. CI measures it on every commit to main with
+      <a class="underline" href="https://github.com/blue-noah/git-commit-sentinel-bitbucket/blob/main/e2e/perf.sh">e2e/perf.sh</a>:
+      the same pushes to a real Bitbucket with no hook, one hook or both, each to a new repository. Times are medians, in
+      seconds, from the start of the push to its end, on a GitHub-hosted runner.
+    </p>
+    <p id="meta" class="text-neutral-500">Loading…</p>
+  </header>
 
-  <h2>In short</h2>
-  <ul>
-    <li><strong>Commit messages hook</strong>: no measurable cost. With it, every push took the same time as without
-      any hook, within a few tenths of a second, up to 500 commits.</li>
-    <li><strong>Files hook</strong>: about <strong>6 ms per added file</strong>, however the files are spread over
-      the commits. A push of 100 files takes 0.7 s longer, one of 1,000 files 5 s, one at the default limit of
-      5,000 files 30 s.</li>
-    <li><strong>Both hooks</strong>: the same as the files hook alone.</li>
-    <li>Nearly all of the files hook's time goes to two reads per file: its size and its first 8,000 bytes, each one
-      git process in Bitbucket.</li>
-  </ul>
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">Latest run</h2>
+    <p class="text-neutral-600">Below each time: what the hook adds to the push without any hook, and the ratio.</p>
+    <div class="overflow-x-auto"><table id="latest" class="w-full tabular-nums"></table></div>
+  </section>
 
-  <h2>Results</h2>
-  <div class="wide">
-  <!-- results:begin -->
-  <p>Median of 5 runs per cell, in seconds, measured by the git client from the start of the push to its end.
-    Below each median: the time added to the push without any hook, and the ratio between the two.</p>
-  <table class="matrix">
-    <tr><th>Push</th><th>No hook</th><th>Commit messages hook</th><th>Files hook</th><th>Both hooks</th></tr>
-    <tr><th>1 commit × 1 file (1 file)</th><td>0.23 s</td><td>0.28 s<br><small>+0.05 s (×1.2)</small></td><td>0.29 s<br><small>+0.06 s (×1.3)</small></td><td>0.29 s<br><small>+0.06 s (×1.3)</small></td></tr>
-    <tr><th>5 commits × 20 files (100 files)</th><td>0.20 s</td><td>0.22 s<br><small>+0.02 s (×1.1)</small></td><td>0.94 s<br><small>+0.74 s (×4.7)</small></td><td>0.97 s<br><small>+0.77 s (×4.8)</small></td></tr>
-    <tr><th>20 commits × 50 files (1,000 files)</th><td>0.22 s</td><td>0.27 s<br><small>+0.05 s (×1.2)</small></td><td>5.14 s<br><small>+4.92 s (×23.4)</small></td><td>5.22 s<br><small>+5.00 s (×23.7)</small></td></tr>
-    <tr><th>5 commits × 1,000 files (5,000 files)</th><td>0.56 s</td><td>0.50 s<br><small>−0.06 s (×0.9)</small></td><td>30.6 s<br><small>+30.1 s (×54.7)</small></td><td>30.0 s<br><small>+29.4 s (×53.6)</small></td></tr>
-    <tr><th>50 commits × 100 files (5,000 files)</th><td>0.63 s</td><td>0.82 s<br><small>+0.19 s (×1.3)</small></td><td>30.4 s<br><small>+29.8 s (×48.3)</small></td><td>29.3 s<br><small>+28.6 s (×46.4)</small></td></tr>
-    <tr><th>500 commits × 10 files (5,000 files)</th><td>1.41 s</td><td>1.57 s<br><small>+0.16 s (×1.1)</small></td><td>30.9 s<br><small>+29.4 s (×21.9)</small></td><td>31.3 s<br><small>+29.9 s (×22.2)</small></td></tr>
-  </table>
-  <p>Every push was accepted, no limit was reached and no file or message was reported.</p>
-  <h2>Every scenario, in detail</h2>
-  <h3>1 commit × 1 file (1 file)</h3>
-  <table>
-    <tr><th>Scenario</th><th>Median (s)</th><th>Min – max (s)</th><th>Std dev (s)</th><th>Runs</th><th>Versus no hook</th></tr>
-    <tr><td>No hook</td><td>0.23</td><td>0.18 – 0.35</td><td>0.07</td><td>5</td><td>baseline</td></tr>
-    <tr><td>Commit messages hook</td><td>0.28</td><td>0.20 – 0.31</td><td>0.05</td><td>5</td><td>+0.05 s (×1.2)</td></tr>
-    <tr><td>Files hook</td><td>0.29</td><td>0.23 – 0.34</td><td>0.05</td><td>5</td><td>+0.06 s (×1.3)</td></tr>
-    <tr><td>Both hooks</td><td>0.29</td><td>0.23 – 0.37</td><td>0.06</td><td>5</td><td>+0.06 s (×1.3)</td></tr>
-  </table>
-  <h3>5 commits × 20 files (100 files)</h3>
-  <table>
-    <tr><th>Scenario</th><th>Median (s)</th><th>Min – max (s)</th><th>Std dev (s)</th><th>Runs</th><th>Versus no hook</th></tr>
-    <tr><td>No hook</td><td>0.20</td><td>0.19 – 0.23</td><td>0.02</td><td>5</td><td>baseline</td></tr>
-    <tr><td>Commit messages hook</td><td>0.22</td><td>0.20 – 0.29</td><td>0.03</td><td>5</td><td>+0.02 s (×1.1)</td></tr>
-    <tr><td>Files hook</td><td>0.94</td><td>0.87 – 1.56</td><td>0.28</td><td>5</td><td>+0.74 s (×4.7)</td></tr>
-    <tr><td>Both hooks</td><td>0.97</td><td>0.92 – 1.28</td><td>0.15</td><td>5</td><td>+0.77 s (×4.8)</td></tr>
-  </table>
-  <h3>20 commits × 50 files (1,000 files)</h3>
-  <table>
-    <tr><th>Scenario</th><th>Median (s)</th><th>Min – max (s)</th><th>Std dev (s)</th><th>Runs</th><th>Versus no hook</th></tr>
-    <tr><td>No hook</td><td>0.22</td><td>0.21 – 0.36</td><td>0.07</td><td>5</td><td>baseline</td></tr>
-    <tr><td>Commit messages hook</td><td>0.27</td><td>0.22 – 0.48</td><td>0.11</td><td>5</td><td>+0.05 s (×1.2)</td></tr>
-    <tr><td>Files hook</td><td>5.14</td><td>5.03 – 8.76</td><td>1.60</td><td>5</td><td>+4.92 s (×23.4)</td></tr>
-    <tr><td>Both hooks</td><td>5.22</td><td>5.05 – 7.16</td><td>0.88</td><td>5</td><td>+5.00 s (×23.7)</td></tr>
-  </table>
-  <h3>5 commits × 1,000 files (5,000 files)</h3>
-  <table>
-    <tr><th>Scenario</th><th>Median (s)</th><th>Min – max (s)</th><th>Std dev (s)</th><th>Runs</th><th>Versus no hook</th></tr>
-    <tr><td>No hook</td><td>0.56</td><td>0.49 – 0.91</td><td>0.19</td><td>5</td><td>baseline</td></tr>
-    <tr><td>Commit messages hook</td><td>0.50</td><td>0.42 – 0.97</td><td>0.25</td><td>5</td><td>−0.06 s (×0.9)</td></tr>
-    <tr><td>Files hook</td><td>30.6</td><td>30.2 – 33.6</td><td>1.42</td><td>5</td><td>+30.1 s (×54.7)</td></tr>
-    <tr><td>Both hooks</td><td>30.0</td><td>29.9 – 34.3</td><td>1.90</td><td>5</td><td>+29.4 s (×53.6)</td></tr>
-  </table>
-  <h3>50 commits × 100 files (5,000 files)</h3>
-  <table>
-    <tr><th>Scenario</th><th>Median (s)</th><th>Min – max (s)</th><th>Std dev (s)</th><th>Runs</th><th>Versus no hook</th></tr>
-    <tr><td>No hook</td><td>0.63</td><td>0.43 – 0.88</td><td>0.16</td><td>5</td><td>baseline</td></tr>
-    <tr><td>Commit messages hook</td><td>0.82</td><td>0.53 – 1.05</td><td>0.23</td><td>5</td><td>+0.19 s (×1.3)</td></tr>
-    <tr><td>Files hook</td><td>30.4</td><td>29.2 – 37.2</td><td>3.46</td><td>5</td><td>+29.8 s (×48.3)</td></tr>
-    <tr><td>Both hooks</td><td>29.3</td><td>24.6 – 29.4</td><td>2.08</td><td>5</td><td>+28.6 s (×46.4)</td></tr>
-  </table>
-  <h3>500 commits × 10 files (5,000 files)</h3>
-  <table>
-    <tr><th>Scenario</th><th>Median (s)</th><th>Min – max (s)</th><th>Std dev (s)</th><th>Runs</th><th>Versus no hook</th></tr>
-    <tr><td>No hook</td><td>1.41</td><td>0.79 – 1.89</td><td>0.41</td><td>5</td><td>baseline</td></tr>
-    <tr><td>Commit messages hook</td><td>1.57</td><td>0.78 – 1.78</td><td>0.40</td><td>5</td><td>+0.16 s (×1.1)</td></tr>
-    <tr><td>Files hook</td><td>30.9</td><td>25.0 – 31.5</td><td>2.72</td><td>5</td><td>+29.4 s (×21.9)</td></tr>
-    <tr><td>Both hooks</td><td>31.3</td><td>24.9 – 31.8</td><td>2.91</td><td>5</td><td>+29.9 s (×22.2)</td></tr>
-    <tr><td>Files hook, paths only (file-size and binary off)</td><td>3.44</td><td>2.18 – 3.77</td><td>0.65</td><td>5</td><td>+2.03 s (×2.4)</td></tr>
-    <tr><td>Files hook, paths and size (binary off)</td><td>16.6</td><td>13.8 – 17.3</td><td>1.37</td><td>5</td><td>+15.2 s (×11.8)</td></tr>
-    <tr><td>Files hook, paths and first bytes (file-size off)</td><td>17.8</td><td>13.7 – 18.1</td><td>1.88</td><td>5</td><td>+16.4 s (×12.6)</td></tr>
-  </table>
-  <!-- results:end -->
-  </div>
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">Where the files hook spends its time</h2>
+    <p id="rules-note" class="text-neutral-600"></p>
+    <div id="rules" class="w-full h-56"></div>
+  </section>
 
-  <h2>Where the files hook spends its time</h2>
-  <p>On the push of 500 commits × 10 files, turning rules off one at a time (medians, seconds added to the push
-    without any hook):</p>
-  <table>
-    <tr><th>What the hook reads</th><th>Added</th><th>Per file</th></tr>
-    <tr><td>The list of changed files of each commit, matched against the path rules</td><td>2.0 s</td><td>0.4 ms</td></tr>
-    <tr><td>+ the size of each file (<code>file-size</code>)</td><td>+13.2 s</td><td>2.6 ms</td></tr>
-    <tr><td>+ the first 8,000 bytes of each file (<code>binary</code>)</td><td>+14.4 s</td><td>2.9 ms</td></tr>
-    <tr><td>All rules (the default)</td><td>29.4 s</td><td>5.9 ms</td></tr>
-  </table>
-  <p>The two content reads cost about the same and add up: the time grows with the number of added files, not with the
-    number of commits or with the size of the files. The path rules alone are cheap.</p>
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">History</h2>
+    <p class="text-neutral-600">The median of each run on main, on a log scale; the last 30 runs, scroll to zoom out.</p>
+    <div id="shapes" class="flex flex-wrap gap-2"></div>
+    <div id="history" class="w-full h-80"></div>
+    <div class="overflow-x-auto"><table id="trend" class="w-full tabular-nums"></table></div>
+  </section>
 
-  <h2>How it was measured</h2>
-  <ul>
-    <li>Script <a href="https://github.com/blue-noah/git-commit-sentinel-bitbucket/blob/main/e2e/perf.sh"><code>e2e/perf.sh</code></a>:
-      local histories of new text files with valid commit messages, pushed with <code>git push</code> over HTTP to
-      branch <code>feature/perf</code>.</li>
-    <li>Four projects, one per scenario: no hook, the commit messages hook, the files hook, both, each enabled on the
-      project with its defaults; three more for the files hook with some rules off.</li>
-    <li>Every push goes to a new repository, so it carries all its objects. 5 rounds; within a round the scenarios run
-      in a rotated order; one push per scenario before the first round, not recorded, to warm Bitbucket up.</li>
-    <li>Time measured by the client, from the start of <code>git push</code> to its end: it includes packing, the upload
-      over localhost and Bitbucket's own work, hooks included.</li>
-    <li>Raw data: <a href="performance/2026-12-10.csv">2026-12-10.csv</a>, one line per push.</li>
-  </ul>
-
-  <h2>Environment</h2>
-  <table>
-    <tr><td>Bitbucket</td><td>Data Center 9.4.13, Atlassian's image <code>atlassian/bitbucket:9.4.13</code>, 1 GiB heap, search off, git 2.47.3</td></tr>
-    <tr><td>Plugin</td><td><code>main</code> at commit <code>a0ac3df</code></td></tr>
-    <tr><td>Host</td><td>Apple M4, 10 cores, 24 GiB; Podman virtual machine with 5 CPUs and 8 GiB; on mains power, kept awake</td></tr>
-    <tr><td>Client</td><td>git 2.54.0 on the same machine</td></tr>
-  </table>
-
-  <h2>Limits of this measurement</h2>
-  <ul>
-    <li>One laptop, not a production server: the absolute numbers depend on the hardware and on its load. In exploratory
-      runs earlier the same day, on the same machine, a push of 5,000 files took up to 172 s with the files hook, while
-      the push without hooks took up to twice as long as here; the cause was not found. Read the numbers above as an
-      order of magnitude, and the cost per file as the result to check on your own server.</li>
-    <li>One push at a time: concurrent pushes, which compete for the same CPUs, were not measured.</li>
-    <li>Small text files only. Larger files do not cost more: the hook reads their size and at most their first
-      8,000 bytes.</li>
-  </ul>
-
-  <h2>Run it yourself</h2>
-  <pre><code>mvn package -DskipTests
-caffeinate -i e2e/run.sh e2e/perf.sh            # macOS: keep the machine awake
-python3 -I e2e/perf-report.py bitbucket-dc-9/target/perf.csv docs/performance.html</code></pre>
-  <p><code>RUNS</code>, <code>SHAPES</code> (commits×files per commit) and <code>BITBUCKET_VERSION</code> change what is measured.</p>
-
-  <footer>
-    <a href="https://github.com/blue-noah/git-commit-sentinel-bitbucket">Source, full documentation &amp; design decisions on GitHub</a>
+  <footer class="text-neutral-500 border-t border-neutral-200 pt-4 space-y-1">
+    <p>Data: <a class="underline" id="data-link" href="#">history.jsonl</a>, one line per run on main (branch perf-data);
+      every CI run, pull requests included, keeps its CSV as the artifact <code>perf</code>.</p>
+    <p>For comparison, a full local run on an Apple M4 laptop, December 10, 2026:
+      <a class="underline" href="performance/2026-12-10.csv">CSV</a>.</p>
   </footer>
 </main>
+
+<script>
+const REPO = 'blue-noah/git-commit-sentinel-bitbucket';
+const DATA = new URLSearchParams(location.search).get('data')
+  ?? `https://raw.githubusercontent.com/${REPO}/perf-data/history.jsonl`;
+const HOOKS = ['none', 'messages', 'files', 'both'];
+const NAMES = { none: 'No hook', messages: 'Commit messages hook', files: 'Files hook', both: 'Both hooks' };
+const COLORS = { none: '#257de0', messages: '#f47230', files: '#00b894', both: '#f2a600' };
+const RULES = [
+  ['none', 'No hook'], ['files-paths', 'Paths only'], ['files-paths-size', 'Paths + size'],
+  ['files-paths-head', 'Paths + first bytes'], ['files', 'All rules (default)']];
+const TEXT = '#191919', MUTED = '#666666', GRID = '#e5e5e5';
+const charts = [];
+
+const $ = id => document.getElementById(id);
+const median = xs => {
+  if (!xs?.length) return null;
+  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const sec = v => v == null ? '–' : `${v < 10 ? v.toFixed(2) : v.toFixed(1)} s`;
+const count = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
+const shapeName = shape => {
+  const [c, f] = shape.split('x').map(Number);
+  return `${count(c, 'commit')} × ${count(f, 'file')} (${count(c * f, 'file')})`;
+};
+const day = date => new Date(date).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const link = (href, text) => Object.assign(el('a', 'underline', text), { href });
+const row = (cells, head) => {
+  const tr = el('tr', head ? 'text-left text-neutral-500 border-b border-neutral-200' : 'border-b border-neutral-100');
+  cells.forEach((c, i) => {
+    const td = el(head ? 'th' : 'td', `py-2 pr-4 align-top font-normal ${i ? 'text-right whitespace-nowrap' : ''}`);
+    td.append(...[c].flat());
+    tr.append(td);
+  });
+  return tr;
+};
+const versus = (v, base) => {
+  if (v == null || base == null) return [];
+  const d = v - base;
+  return [el('br'), el('span', 'text-neutral-500 text-xs', `${d < 0 ? '−' : '+'}${sec(Math.abs(d))} · ×${(v / base).toFixed(1)}`)];
+};
+const chart = (id, option) => {
+  const c = echarts.getInstanceByDom($(id)) ?? echarts.init($(id));
+  c.setOption({ animation: false, textStyle: { color: TEXT, fontFamily: 'inherit' }, ...option }, true);
+  if (!charts.includes(c)) charts.push(c);
+};
+
+function latestTable(run) {
+  const t = $('latest');
+  t.append(row(['Push', ...HOOKS.map(h => NAMES[h])], true));
+  for (const [shape, r] of Object.entries(run.results)) {
+    const base = median(r.none);
+    t.append(row([shapeName(shape), sec(base), ...HOOKS.slice(1).map(h => [sec(median(r[h])), ...versus(median(r[h]), base)])]));
+  }
+}
+
+function rulesChart(run) {
+  const shape = Object.keys(run.results).find(s => run.results[s]['files-paths']);
+  if (!shape) return $('rules').closest('section').remove();
+  $('rules-note').textContent = `The files hook on the push of ${shapeName(shape)}, with only some of its rules on: `
+    + 'the size and the first bytes of each file are each one read in Bitbucket. Latest run.';
+  const rules = RULES.filter(([s]) => run.results[shape][s]);
+  chart('rules', {
+    grid: { left: 8, right: 64, top: 8, bottom: 8, containLabel: true },
+    tooltip: { trigger: 'item', valueFormatter: sec },
+    xAxis: { type: 'value', axisLabel: { color: MUTED, formatter: v => `${v} s` }, splitLine: { lineStyle: { color: GRID } } },
+    yAxis: { type: 'category', inverse: true, data: rules.map(([, n]) => n),
+      axisLine: { lineStyle: { color: GRID } }, axisTick: { show: false }, axisLabel: { color: TEXT } },
+    series: [{
+      type: 'bar', name: 'Median', barWidth: 14,
+      itemStyle: { borderRadius: [0, 4, 4, 0] },
+      label: { show: true, position: 'right', color: TEXT, formatter: p => sec(p.value) },
+      data: rules.map(([s]) => ({
+        value: median(run.results[shape][s]),
+        itemStyle: { color: s === 'none' ? '#a3a3a3' : COLORS.files } })),
+    }],
+  });
+}
+
+function history(runs) {
+  const shapes = [...new Set(runs.flatMap(r => Object.keys(r.results)))];
+  const buttons = $('shapes');
+  let current;
+  const show = shape => {
+    current?.classList.remove('bg-neutral-900', 'text-white');
+    current = [...buttons.children].find(b => b.dataset.shape === shape);
+    current.classList.add('bg-neutral-900', 'text-white');
+    const points = runs.filter(r => r.results[shape]);
+    const recent = points.length > 30 ? points.length - 30 : 0;
+    chart('history', {
+      grid: { left: 8, right: 140, top: 36, bottom: 8, containLabel: true },
+      legend: { top: 0, left: 0, icon: 'roundRect', textStyle: { color: TEXT } },
+      tooltip: { trigger: 'axis', valueFormatter: sec },
+      xAxis: { type: 'category', data: points.map(r => `${r.date.slice(5, 10)} ${r.commit.slice(0, 7)}`),
+        axisLine: { lineStyle: { color: GRID } }, axisTick: { show: false }, axisLabel: { color: MUTED } },
+      yAxis: { type: 'log', axisLabel: { color: MUTED, formatter: v => `${v} s` }, splitLine: { lineStyle: { color: GRID } } },
+      dataZoom: recent ? [{ type: 'inside', startValue: recent }] : [],
+      labelLayout: { moveOverlap: 'shiftY' },
+      series: HOOKS.map(h => ({
+        name: NAMES[h], type: 'line', color: COLORS[h], lineStyle: { width: 2 }, symbolSize: 8,
+        showSymbol: points.length <= 40, connectNulls: true, emphasis: { focus: 'series' },
+        endLabel: { show: true, formatter: '{a}', color: TEXT },
+        data: points.map(r => median(r.results[shape][h])),
+      })),
+    });
+    trend(points, shape);
+  };
+  for (const shape of shapes) {
+    const b = el('button', 'px-2 py-1 border border-neutral-300 rounded hover:border-neutral-900', shapeName(shape));
+    b.dataset.shape = shape;
+    b.onclick = () => show(shape);
+    buttons.append(b);
+  }
+  show(shapes[shapes.length - 1]);
+}
+
+function trend(points, shape) {
+  const t = $('trend');
+  t.replaceChildren(row(['', 'Latest', 'Previous runs (median of up to 10)', 'Change'], true));
+  const last = points[points.length - 1], previous = points.slice(-11, -1);
+  for (const h of HOOKS) {
+    const now = median(last.results[shape][h]);
+    const before = median(previous.map(r => median(r.results[shape][h])).filter(v => v != null));
+    const change = now == null || before == null ? '–' : `${now >= before ? '+' : '−'}${Math.abs((now / before - 1) * 100).toFixed(0)} %`;
+    t.append(row([NAMES[h], sec(now), sec(before), change]));
+  }
+}
+
+async function main() {
+  $('data-link').href = DATA;
+  const response = await fetch(DATA, { cache: 'no-cache' });
+  const runs = response.ok
+    ? (await response.text()).split('\n').filter(l => l.trim()).map(l => JSON.parse(l))
+    : [];
+  if (!runs.length) {
+    $('meta').textContent = 'No run on main yet: the first one appears here a few minutes after the next commit to main.';
+    return;
+  }
+  const latest = runs[runs.length - 1];
+  $('meta').replaceChildren(
+    `${count(runs.length, 'run')} on main. Latest: ${day(latest.date)}, commit `,
+    link(`https://github.com/${REPO}/commit/${latest.commit}`, latest.commit.slice(0, 7)),
+    `, Bitbucket ${latest.bitbucket}, ${latest.cpu}, ${count(latest.rounds, 'push')} per cell (`,
+    link(`https://github.com/${REPO}/actions/runs/${latest.run}`, 'CI run'), ').',
+    latest.problems ? ` ${count(latest.problems, 'push')} failed, hit a limit or were reported: see the CI run.` : '');
+  latestTable(latest);
+  rulesChart(latest);
+  history(runs);
+}
+
+window.addEventListener('resize', () => charts.forEach(c => c.resize()));
+main().catch(e => { $('meta').textContent = `Could not load the data: ${e.message}`; });
+</script>
 </body>
 </html>
