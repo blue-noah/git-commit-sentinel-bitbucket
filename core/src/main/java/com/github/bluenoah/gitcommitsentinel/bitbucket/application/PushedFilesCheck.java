@@ -2,9 +2,11 @@ package com.github.bluenoah.gitcommitsentinel.bitbucket.application;
 
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.FileRuleSet;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleViolation;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.LongSupplier;
 
 public final class PushedFilesCheck {
 
@@ -13,6 +15,8 @@ public final class PushedFilesCheck {
     private final Set<String> checkedRefIds;
     private final CappedReport report;
     private final RepositoryFiles repositoryFiles;
+    private final LongSupplier nanoTime;
+    private final long startedAt;
 
     private int commitsChecked;
     private int filesChecked;
@@ -24,12 +28,15 @@ public final class PushedFilesCheck {
             FilesPolicy policy,
             Set<String> checkedRefIds,
             PushReport report,
-            RepositoryFiles repositoryFiles) {
+            RepositoryFiles repositoryFiles,
+            LongSupplier nanoTime) {
         this.fileRuleSet = fileRuleSet;
         this.policy = policy;
         this.checkedRefIds = checkedRefIds;
         this.report = new CappedReport(report);
         this.repositoryFiles = repositoryFiles;
+        this.nanoTime = nanoTime;
+        this.startedAt = nanoTime.getAsLong();
     }
 
     public boolean check(PushedCommit commit) {
@@ -45,7 +52,7 @@ public final class PushedFilesCheck {
     }
 
     private void checkWithinTheLimits(PushedCommit commit) {
-        if (commitsChecked == policy.limits().maxCommits()) {
+        if (commitsChecked == policy.limits().maxCommits() || isOutOfTime()) {
             limitReached = true;
             return;
         }
@@ -66,7 +73,7 @@ public final class PushedFilesCheck {
     }
 
     private boolean checkedWithinTheLimits(PushedCommit commit, ChangedFile file, List<RuleViolation> violations) {
-        if (filesChecked == policy.limits().maxFiles()) {
+        if (filesChecked == policy.limits().maxFiles() || isOutOfTime()) {
             limitReached = true;
             return false;
         }
@@ -79,5 +86,10 @@ public final class PushedFilesCheck {
                         new PushedFileContent(repositoryFiles, commit.id(), file.path()))
                 .ifPresent(violations::add);
         return true;
+    }
+
+    private boolean isOutOfTime() {
+        return nanoTime.getAsLong() - startedAt
+                >= Duration.ofSeconds(policy.limits().maxSeconds()).toNanos();
     }
 }

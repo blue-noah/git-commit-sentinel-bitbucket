@@ -29,3 +29,4 @@ no decision.
 | [0018](0018-files-hook-first-bytes-before-size.md) | Files hook: first bytes before the size (amends 0014) |
 | [0019](0019-concurrent-pushes-on-main.md) | Concurrent pushes measured on main |
 | [0020](0020-files-hook-artifacts-rule.md) | Files hook: packages and images belong in an artifact repository (amends 0013) |
+| [0021](0021-files-hook-time-limit.md) | Files hook: a time limit per push (amends 0012) |

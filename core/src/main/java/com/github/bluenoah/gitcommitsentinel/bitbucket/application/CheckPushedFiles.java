@@ -20,6 +20,7 @@ public final class CheckPushedFiles {
             RepositoryFiles repositoryFiles) {
         return policy.scope()
                 .checkedRefIds(pushedRefs, pusher, report)
-                .map(refIds -> new PushedFilesCheck(fileRuleSet, policy, refIds, report, repositoryFiles));
+                .map(refIds ->
+                        new PushedFilesCheck(fileRuleSet, policy, refIds, report, repositoryFiles, System::nanoTime));
     }
 }

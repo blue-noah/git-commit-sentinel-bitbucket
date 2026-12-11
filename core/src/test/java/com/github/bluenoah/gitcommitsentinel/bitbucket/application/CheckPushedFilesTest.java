@@ -16,7 +16,8 @@ class CheckPushedFilesTest {
     private static final FilesPolicy POLICY = new FilesPolicy(
             new PushScope(PushScope.DEFAULT_BRANCH_PATTERN, Set.of("ci")),
             FileRuleConfig.defaults(),
-            new PushLimits(PushLimits.DEFAULT_MAX_COMMITS, PushLimits.DEFAULT_MAX_FILES),
+            new PushLimits(
+                    PushLimits.DEFAULT_MAX_COMMITS, PushLimits.DEFAULT_MAX_FILES, PushLimits.DEFAULT_MAX_SECONDS),
             FailureMode.OPEN);
 
     private final PushReport report = mock(PushReport.class);

@@ -154,13 +154,13 @@ class PusherTerminalTest {
         var sut = new PusherTerminal(new PrintWriter(terminalOutput), CheckedSubject.FILES);
 
         // when
-        sut.limitReached(new PushLimits(500, 5000), FailureMode.OPEN);
+        sut.limitReached(new PushLimits(500, 5000, 30), FailureMode.OPEN);
 
         // then
         then(terminalOutput.toString()).contains("""
                         git-commit-sentinel-bitbucket: warning: files were not all checked: the push goes past the \
-                        limit of 500 commits or 5000 files, or a commit changes more files than Bitbucket lists; \
-                        the push is accepted.""");
+                        limits of the check (500 commits, 5000 files, 30 seconds), or a commit changes more files than \
+                        Bitbucket lists; the push is accepted.""");
     }
 
     @Test
@@ -169,12 +169,13 @@ class PusherTerminalTest {
         var sut = new PusherTerminal(new PrintWriter(terminalOutput), CheckedSubject.FILES);
 
         // when
-        sut.limitReached(new PushLimits(1, 2), FailureMode.CLOSED);
+        sut.limitReached(new PushLimits(1, 2, 3), FailureMode.CLOSED);
 
         // then
         then(terminalOutput.toString()).contains("""
-                        error: files were not all checked: the push goes past the limit of 1 commits or 2 files, \
-                        or a commit changes more files than Bitbucket lists; the push is rejected.""");
+                        error: files were not all checked: the push goes past the limits of the check (1 commits, \
+                        2 files, 3 seconds), or a commit changes more files than Bitbucket lists; the push is \
+                        rejected.""");
     }
 
     @Test

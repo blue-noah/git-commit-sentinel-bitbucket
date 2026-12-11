@@ -251,6 +251,14 @@ out=$(push_files "$FR" feature/f17 many_files);   expect "a commit past what Bit
 files_settings '{"onFailure":"closed"}'
 out=$(push_files "$FR" feature/f18 many_files);   expect "a commit past what Bitbucket lists, failing closed: rejected" 1 'error: files were not all checked' "$out" $?
 
+echo "== files hook: the time limit (maxSeconds)"
+# 900 files, under every other limit, take a few seconds to read: past 1 second the rest, .env included, is unchecked.
+slow_files() { mkdir -p slow; for i in $(seq 1 900); do echo "$i" > "slow/f$i.txt"; done; mkdir -p zz; echo x > zz/.env; git add -f slow zz; git commit -q -m "feat: slow files"; }
+files_settings '{"maxSeconds":"1"}'
+out=$(push_files "$FR" feature/f19 slow_files);   expect "past the time limit, failing open: accepted with a warning" 0 'warning: files were not all checked: the push goes past the limits of the check (500 commits, 5000 files, 1 seconds)' "$out" $?
+files_settings '{}'
+out=$(push_files "$FR" feature/f19b slow_files);  expect "the same push within the default time limit: rejected" 1 'error: \[secrets\] zz/.env' "$out" $?
+
 echo "== files hook: cost of reading the first bytes of a large binary"
 files_settings '{"rule-file-size":"off"}'
 start=$(date +%s); out=$(push_files "$FR" feature/f15 commit_file lib/small.bin binary 1048576); code=$?; small=$(( $(date +%s) - start ))

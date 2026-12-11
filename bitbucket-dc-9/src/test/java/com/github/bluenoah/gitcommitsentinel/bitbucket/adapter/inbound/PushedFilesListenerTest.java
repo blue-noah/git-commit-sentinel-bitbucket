@@ -57,7 +57,7 @@ class PushedFilesListenerTest {
     }
 
     private PushedFilesListener listener() {
-        return listener(new PushLimits(500, 5000), FailureMode.OPEN);
+        return listener(new PushLimits(500, 5000, 30), FailureMode.OPEN);
     }
 
     private void givenEveryCommitAdds(String... paths) {
@@ -123,7 +123,7 @@ class PushedFilesListenerTest {
     void goingPastTheLimitsAcceptsThePushWithAWarningWhenTheHookFailsOpen() {
         // given
         givenEveryCommitAdds("src/App.java");
-        var sut = listener(new PushLimits(1, 5000), FailureMode.OPEN);
+        var sut = listener(new PushLimits(1, 5000, 30), FailureMode.OPEN);
         sut.onCommitAdded(commit(FEATURE, "feat: x", 1));
 
         // when
@@ -140,7 +140,7 @@ class PushedFilesListenerTest {
     void goingPastTheLimitsRejectsThePushWhenTheHookFailsClosed() {
         // given
         givenEveryCommitAdds("src/App.java");
-        var sut = listener(new PushLimits(1, 5000), FailureMode.CLOSED);
+        var sut = listener(new PushLimits(1, 5000, 30), FailureMode.CLOSED);
         sut.onCommitAdded(commit(FEATURE, "feat: x", 1));
         sut.onCommitAdded(commit(FEATURE, "feat: y", 1));
 
@@ -151,16 +151,16 @@ class PushedFilesListenerTest {
         then(result).matches(RepositoryHookResult::isRejected, "rejected");
         then(result.getVetoes().get(0).getSummaryMessage()).isEqualTo("Push too large to check");
         then(result.getVetoes().get(0).getDetailedMessage()).isEqualTo("""
-                The push goes past the limit of 1 commits or 5000 files that git-commit-sentinel-bitbucket \
-                checks, or a commit changes more files than Bitbucket lists. Push it in smaller parts, or ask \
-                your Bitbucket administrator.""");
+                The push goes past what git-commit-sentinel-bitbucket checks (1 commits, 5000 files, \
+                30 seconds), or a commit changes more files than Bitbucket lists. Push it in smaller parts, or \
+                ask your Bitbucket administrator.""");
     }
 
     @Test
     void errorsFoundBeforeTheLimitsStillRejectAndTheLimitIsShownToo() {
         // given
         givenEveryCommitAdds(".env");
-        var sut = listener(new PushLimits(1, 5000), FailureMode.OPEN);
+        var sut = listener(new PushLimits(1, 5000, 30), FailureMode.OPEN);
         sut.onCommitAdded(commit(FEATURE, "feat: x", 1));
         sut.onCommitAdded(commit(FEATURE, "feat: y", 1));
 
@@ -190,7 +190,7 @@ class PushedFilesListenerTest {
     @Test
     void anUnexpectedFailureRejectsThePushWhenTheHookFailsClosed() {
         // given
-        var sut = listener(new PushLimits(500, 5000), FailureMode.CLOSED);
+        var sut = listener(new PushLimits(500, 5000, 30), FailureMode.CLOSED);
 
         // when
         sut.onCommitAdded(broken());

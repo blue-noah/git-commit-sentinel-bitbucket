@@ -23,6 +23,7 @@ public final class FilesSettingsParser {
     private static final String MAX_FILE_SIZE = "maxFileSize";
     private static final String MAX_COMMITS = "maxCommits";
     private static final String MAX_FILES = "maxFiles";
+    private static final String MAX_SECONDS = "maxSeconds";
 
     private final FileRuleSet fileRuleSet;
 
@@ -43,7 +44,8 @@ public final class FilesSettingsParser {
                         values.positiveInteger(MAX_FILE_SIZE).orElse(FileRuleConfig.DEFAULT_MAX_FILE_SIZE_MIB)),
                 new PushLimits(
                         values.positiveInteger(MAX_COMMITS).orElse(PushLimits.DEFAULT_MAX_COMMITS),
-                        values.positiveInteger(MAX_FILES).orElse(PushLimits.DEFAULT_MAX_FILES)),
+                        values.positiveInteger(MAX_FILES).orElse(PushLimits.DEFAULT_MAX_FILES),
+                        values.positiveInteger(MAX_SECONDS).orElse(PushLimits.DEFAULT_MAX_SECONDS)),
                 values.onFailure());
     }
 }

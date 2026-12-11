@@ -52,6 +52,7 @@ class SoyFormTest {
                 "maxFileSize",
                 "maxCommits",
                 "maxFiles",
+                "maxSeconds",
                 "bypassUsers");
 
         // then
