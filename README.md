@@ -29,14 +29,17 @@ client hook gives feedback at commit time; this plugin enforces on push.
 - **Download**: the plugin jar is attached to each [release](https://github.com/blue-noah/git-commit-sentinel-bitbucket/releases).
 - **Docs site**: https://blue-noah.github.io/git-commit-sentinel-bitbucket/ — the essentials, as a short static page.
 - **Design decisions**: [docs/adr](docs/adr).
+- **Messages**: [docs/messages.md](docs/messages.md) — every warning, error and rejection shown to developers and
+  administrators.
 - **Contributing**: [CONTRIBUTING.md](CONTRIBUTING.md) — code and test conventions.
 - **Security**: [SECURITY.md](SECURITY.md) — how to report a vulnerability privately.
 - **Is it for you?** [Use cases](#is-it-for-you) and [FAQ](#faq).
 
 ## Is it for you?
 
-Developers send their work to Bitbucket with `git push`. This plugin looks at each push before Bitbucket accepts it,
-and turns away the ones that break your team's rules, with a message that says what to fix.
+Developers send their work to Bitbucket with `git push`, or edit a file in Bitbucket's web editor. This plugin looks
+at each change before Bitbucket accepts it, and turns away the ones that break your team's rules, with a message that
+says what to fix.
 
 It fits if you run **Bitbucket Data Center 9.4** and want:
 
@@ -66,13 +69,14 @@ It fits if you run **Bitbucket Data Center 9.4** and want:
 It does not fit if you need:
 
 - **Bitbucket Cloud**, or Bitbucket Server or Data Center before 9.4.
-- **Checks on changes made in the Bitbucket web interface, today.** A file edited or created in the browser, and its
-  commit message, is not checked yet, by either hook. Support is planned for the next version.
 - **Secrets found inside any file.** A file is recognised by its name, its size and its first 8,000 bytes; the plugin
   never reads whole files looking for passwords
   ([ADR 0014](docs/adr/0014-content-checks-layered-by-cost.md)).
 - **Another commit message convention**, such as a required Jira issue key: the commit messages hook checks
   Conventional Commits only.
+
+A file edited or created in Bitbucket's web editor is checked like a push, by both hooks: if it breaks a rule,
+Bitbucket refuses to save it and shows why ([ADR 0022](docs/adr/0022-web-editor-commits-are-checked.md)).
 
 Merges are never checked, by design. Merging a pull request, or merging `main` into a branch to keep it up to date,
 brings in commits that were already checked when they were pushed to their own branch; the merge commit itself has a
@@ -81,8 +85,8 @@ message that Bitbucket or git writes, not the developer
 
 ## What it does
 
-On every `git push`, for each feature branch created or updated (by default
-`feature/.+`, configurable), every commit **new to the repository** is checked:
+On every `git push`, and on every save in Bitbucket's web editor, for each feature branch created or updated (by
+default `feature/.+`, configurable), every commit **new to the repository** is checked:
 
 ```text
 remote: git-commit-sentinel-bitbucket: 1a2b3c4 on feature/login: "wip: stuff"
@@ -91,7 +95,8 @@ remote: git-commit-sentinel-bitbucket: 5d6e7f8 on feature/login: "fix: the bug."
 remote: git-commit-sentinel-bitbucket:   warning: [description-period] description must not end with a period
 ```
 
-- Any `error` finding rejects the push; `warning`s are shown and the push proceeds.
+- Any `error` finding rejects the push; `warning`s are shown and the push proceeds. In the web editor, an `error`
+  refuses the save and the rejection lists the findings. Every message is listed in [docs/messages.md](docs/messages.md).
 - Merge commits, tags, branch deletions and non-feature branches are never checked.
 - Bypass users (e.g. CI or release accounts) are never checked.
 - Commit messages and branch names are shown as written, except for characters that could attack
