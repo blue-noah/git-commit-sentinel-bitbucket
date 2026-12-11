@@ -108,15 +108,16 @@ jobs:
           if-no-files-found: error
 
   load:
-    # Concurrent pushes on a real Bitbucket (e2e/load.sh), up to 500 developers at once; the CSV and its summary are the
-    # artifact "load". On main only: it takes longer than the rest of the pipeline, and its history is main's.
+    # Concurrent pushes on a real Bitbucket (e2e/load.sh), up to 150 developers at once; the CSV and its summary are the
+    # artifact "load". On main only: it takes longer than the rest of the pipeline, and its history is main's. Not past
+    # 150: at 250, Bitbucket on this runner (4 CPUs) fails pushes with no hook at all (ADR 0024).
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
     env:
       BITBUCKET_VERSION: "9.4.13"
-      USERS: "1 10 50 100 250 500"
+      USERS: "1 10 50 100 150"
       PUSHES: "3"
       SHAPE: "1x10"
       REPOS: "10"

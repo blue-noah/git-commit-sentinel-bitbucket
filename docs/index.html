@@ -238,7 +238,7 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
   <h2>Performance</h2>
   <p>The files hook adds a few milliseconds per added file to a push; the commit messages hook, nothing measurable.
     CI measures it on every commit to main, on a real Bitbucket: see the <a href="performance.html">performance page</a>, and
-    <a href="concurrency.html">concurrent pushes</a> for up to 500 developers pushing at once.</p>
+    <a href="concurrency.html">concurrent pushes</a> for up to 150 developers pushing at once.</p>
   <ul id="perf-numbers" hidden></ul>
   <p id="perf-source" class="perf-source" hidden></p>
 
@@ -274,7 +274,7 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
   </details>
   <details>
     <summary>How much does it slow a push down?</summary>
-    <p>The commit messages hook, nothing measurable; the files hook, a few milliseconds per added file. Measured on every commit to main: <a href="performance.html">one push</a>, <a href="concurrency.html">up to 500 developers at once</a>.</p>
+    <p>The commit messages hook, nothing measurable; the files hook, a few milliseconds per added file. Measured on every commit to main: <a href="performance.html">one push</a>, <a href="concurrency.html">up to 150 developers at once</a>.</p>
   </details>
   <details>
     <summary>What happens if the hook fails, or a push is too large to check?</summary>
