@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concurrent pushes · git-commit-sentinel-bitbucket</title>
+  <meta name="description" content="How the hooks of git-commit-sentinel-bitbucket hold when many developers push at once, measured on every commit to main.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@unocss/reset@66.14.0/tailwind.min.css"
+        integrity="sha384-0NwZrmU2sGbJDrU9K5fs3irsLGEnmmDgEDa3jL2QImj30P/MYkNV3UykGCPcRrRE" crossorigin="anonymous">
+  <script src="https://cdn.jsdelivr.net/npm/@unocss/runtime@66.14.0/uno.global.js"
+          integrity="sha384-oyrIcmtnBR2/apMRfWSK/hWZC6LexzxUhZ04l9RMBs6F+aCzp1zTOFNt3y0mr4Ld" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"
+          integrity="sha384-C2iskrW/uPW46KzOjrvJIQo4YkV8lkD+QS0CrDN18IIPIpT/g2USu8bTP3nvmIAD" crossorigin="anonymous"></script>
+</head>
+<body class="bg-white text-neutral-900 font-sans text-sm leading-relaxed">
+<main class="max-w-3xl mx-auto px-4 py-10 space-y-10">
+  <header class="space-y-2">
+    <nav class="flex gap-4 text-neutral-500">
+      <a href="./" class="hover:text-neutral-900">← git-commit-sentinel-bitbucket</a>
+      <a href="performance.html" class="hover:text-neutral-900">One push</a>
+      <span class="text-neutral-900">Concurrent pushes</span>
+    </nav>
+    <h1 class="text-2xl font-semibold">Concurrent pushes</h1>
+    <p id="model" class="text-neutral-600">
+      CI measures, on every commit to main with
+      <a class="underline" href="https://github.com/blue-noah/git-commit-sentinel-bitbucket/blob/main/e2e/load.sh">e2e/load.sh</a>,
+      what happens when many developers push at the same moment: each pushes a few times in a row, with no pause, new
+      commits on a feature branch of their own, in repositories they share. It is the worst case: real developers do not
+      all push in the same second. Bitbucket keeps its defaults: past the git operations it runs at once, pushes wait in
+      its queue. The developers and Bitbucket share the 4 CPUs of one GitHub-hosted runner.
+    </p>
+    <p id="meta" class="text-neutral-500">Loading…</p>
+  </header>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">Latest run</h2>
+    <p class="text-neutral-600">Median push time per number of developers. Below it: for a hook, what it adds to the
+      median without any hook and the ratio; then the 95th percentile and the pushes per second.</p>
+    <div class="overflow-x-auto"><table id="latest" class="w-full tabular-nums"></table></div>
+    <p id="failures" class="text-neutral-600"></p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">Median push time by number of developers</h2>
+    <p class="text-neutral-600">Latest run, log scale.</p>
+    <div id="latency" class="w-full h-72"></div>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">Pushes per second by number of developers</h2>
+    <p class="text-neutral-600">Latest run: how many pushes Bitbucket completes per second while every developer pushes.</p>
+    <div id="rate" class="w-full h-72"></div>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">History</h2>
+    <p class="text-neutral-600">The median push time of each run on main, on a log scale; the last 30 runs, scroll to zoom out.</p>
+    <div id="levels" class="flex flex-wrap gap-2"></div>
+    <div id="history" class="w-full h-80"></div>
+    <div class="overflow-x-auto"><table id="trend" class="w-full tabular-nums"></table></div>
+  </section>
+
+  <footer class="text-neutral-500 border-t border-neutral-200 pt-4 space-y-1">
+    <p>Data: <a class="underline" id="data-link" href="#">load.jsonl</a>, one line per run on main (branch perf-data);
+      each run keeps its CSV, one line per push, as the artifact <code>load</code>.</p>
+  </footer>
+</main>
+
+<script src="dashboard.js"></script>
+<script>
+const developers = n => count(Number(n), 'developer');
+
+function latestTable(run) {
+  const t = $('latest');
+  t.append(row(['Developers', ...HOOKS.map(h => NAMES[h])], true));
+  for (const [users, r] of Object.entries(run.results)) {
+    const base = r.none?.p50;
+    t.append(row([users, ...HOOKS.map(h => r[h] ? [
+      sec(r[h].p50),
+      ...(h === 'none' ? [] : versus(r[h].p50, base)),
+      ...small(`p95 ${sec(r[h].p95)} · ${r[h].rate.toFixed(1)}/s`),
+    ] : '–')]));
+  }
+  const problems = Object.entries(run.results).flatMap(([users, r]) => HOOKS
+    .filter(h => r[h]?.failed || r[h]?.reported)
+    .map(h => `${developers(users)}, ${NAMES[h].toLowerCase()}: ${r[h].failed} of ${r[h].pushes} failed, `
+      + `${r[h].reported} reported`));
+  $('failures').textContent = problems.length
+    ? `Failed or reported pushes (see the CI run): ${problems.join('; ')}.`
+    : 'Every push was accepted and no hook reported anything: none of them hit a limit or failed.';
+}
+
+start('load.jsonl', runs => {
+  const latest = runs[runs.length - 1];
+  meta(runs, `, ${count(latest.pushes_per_developer, 'push')} per developer of ${latest.shape} `
+    + `(commits × files), ${latest.repos} repositories`);
+  latestTable(latest);
+  const levels = Object.keys(latest.results);
+  lines('latency', levels.map(developers), (h, i) => latest.results[levels[i]][h]?.p50,
+    valueAxis('log', v => `${v} s`));
+  lines('rate', levels.map(developers), (h, i) => latest.results[levels[i]][h]?.rate,
+    valueAxis('value', v => `${v}/s`), v => `${v.toFixed(1)}/s`);
+  const all = [...new Set(runs.flatMap(r => Object.keys(r.results)))].sort((a, b) => a - b);
+  selector($('levels'), all, developers, users => {
+    const points = runs.filter(r => r.results[users]);
+    const value = (run, h) => run.results[users][h]?.p50;
+    lines('history', points.map(runLabel), (h, i) => value(points[i], h), valueAxis('log', v => `${v} s`));
+    trend($('trend'), points, value);
+  }, all[all.length - 1]);
+});
+</script>
+</body>
+</html>
