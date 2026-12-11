@@ -27,3 +27,4 @@ no decision.
 | [0016](0016-files-hook-os-files-rule.md) | Files hook: operating system files are an error (amends 0013) |
 | [0017](0017-push-timings-on-every-ci-run.md) | Push timings on every CI run |
 | [0018](0018-files-hook-first-bytes-before-size.md) | Files hook: first bytes before the size (amends 0014) |
+| [0019](0019-concurrent-pushes-on-main.md) | Concurrent pushes measured on main |

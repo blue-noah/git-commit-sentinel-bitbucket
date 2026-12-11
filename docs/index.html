@@ -221,7 +221,8 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
     <code>onFailure</code>.</p>
 
   <p>The files hook adds a few milliseconds per added file to a push; the commit messages hook, nothing measurable.
-    CI measures it on every commit to main: see the <a href="performance.html">performance page</a>.</p>
+    CI measures it on every commit to main: see the <a href="performance.html">performance page</a>, and
+    <a href="concurrency.html">concurrent pushes</a> for up to 500 developers pushing at once.</p>
 
   <h2>Exempt CI pushes</h2>
   <p>A push made with a project or repository HTTP access token comes from a bot user such as
