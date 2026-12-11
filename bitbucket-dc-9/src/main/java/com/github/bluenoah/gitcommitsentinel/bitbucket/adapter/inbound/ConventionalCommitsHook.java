@@ -4,8 +4,8 @@ import com.atlassian.bitbucket.auth.AuthenticationContext;
 import com.atlassian.bitbucket.hook.repository.PreRepositoryHook;
 import com.atlassian.bitbucket.hook.repository.PreRepositoryHookContext;
 import com.atlassian.bitbucket.hook.repository.RepositoryHookCommitFilter;
+import com.atlassian.bitbucket.hook.repository.RepositoryHookRequest;
 import com.atlassian.bitbucket.hook.repository.RepositoryHookResult;
-import com.atlassian.bitbucket.hook.repository.RepositoryPushHookRequest;
 import com.atlassian.bitbucket.scope.Scope;
 import com.atlassian.bitbucket.setting.Settings;
 import com.atlassian.bitbucket.setting.SettingsValidationErrors;
@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
  * {@link PushedCommitsListener} for the push's new commits. Rejecting is up to the listener, except when the check
  * cannot start and the hook settings say to fail closed. It also validates the hook settings form.
  */
-public class ConventionalCommitsHook implements PreRepositoryHook<RepositoryPushHookRequest>, SettingsValidator {
+public class ConventionalCommitsHook implements PreRepositoryHook<RepositoryHookRequest>, SettingsValidator {
 
     private static final Logger log = LoggerFactory.getLogger(ConventionalCommitsHook.class);
 
@@ -51,11 +51,11 @@ public class ConventionalCommitsHook implements PreRepositoryHook<RepositoryPush
     @Nonnull
     @Override
     public RepositoryHookResult preUpdate(
-            @Nonnull PreRepositoryHookContext context, @Nonnull RepositoryPushHookRequest push) {
+            @Nonnull PreRepositoryHookContext context, @Nonnull RepositoryHookRequest push) {
         var pusherTerminal = PusherTerminal.of(push, CheckedSubject.COMMIT_MESSAGES);
         var onFailure = FailureMode.OPEN;
         try {
-            if (pushTranslation.isGitPush(push)) {
+            if (pushTranslation.isChecked(push)) {
                 var policy = pushPolicy(context, push);
                 onFailure = policy.onFailure();
                 checkPush
@@ -84,7 +84,7 @@ public class ConventionalCommitsHook implements PreRepositoryHook<RepositoryPush
         settingsParser.pushPolicy(settings.asMap(), errors::addFieldError);
     }
 
-    private PushPolicy pushPolicy(PreRepositoryHookContext context, RepositoryPushHookRequest push) {
+    private PushPolicy pushPolicy(PreRepositoryHookContext context, RepositoryHookRequest push) {
         return settingsParser.pushPolicy(
                 context.getSettings().asMap(),
                 (key, problem) -> log.warn(

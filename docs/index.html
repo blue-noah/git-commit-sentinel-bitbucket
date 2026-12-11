@@ -151,9 +151,9 @@
       checked, and only what a push adds can be refused.</li>
   </ul>
   <p>It does not fit if you need Bitbucket Cloud or a version before 9.4, secrets found inside any file (a file is
-    recognised by its name, size and first bytes), or another commit convention, such as a required Jira issue key.
-    Changes made in the Bitbucket web interface (a file edited in the browser and its commit message) are not checked
-    yet: support is planned for the next version.</p>
+    recognised by its name, size and first bytes), or another commit convention, such as a required Jira issue key.</p>
+  <p>A file edited or created in Bitbucket's web editor is checked like a push, by both hooks: if it breaks a rule,
+    Bitbucket refuses to save it and shows why.</p>
   <p>Merges are never checked, by design: merging a pull request, or <code>main</code> into a branch, brings in commits
     already checked when they were pushed to their own branch, and the merge commit's message is written by Bitbucket
     or git, not by the developer.</p>
@@ -279,6 +279,10 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
   <details>
     <summary>Can a slow push freeze Bitbucket?</summary>
     <p>No. A push holds one of the git operations Bitbucket runs at once while the hooks run, and the files hook stops checking after <code>maxSeconds</code> (30 by default), whatever the size of the push or the load of the server.</p>
+  </details>
+  <details>
+    <summary>Which messages can a developer see?</summary>
+    <p>Every warning, error and rejection, on <code>git push</code> and in the web editor, and every settings error, is listed in <a href="https://github.com/blue-noah/git-commit-sentinel-bitbucket/blob/main/docs/messages.md">docs/messages.md</a>.</p>
   </details>
   <details>
     <summary>Does it read file contents, or send anything anywhere?</summary>

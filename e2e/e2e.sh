@@ -291,6 +291,23 @@ out=$(git -C "$FR" checkout -q -B feature/both origin/main; cd "$FR"; echo x > .
 expect "both hooks report on the same push" 1 'error: \[type\]' "$out" $?
 grep -q 'error: \[secrets\]' <<<"$out" && ok "files hook reports too" || ko "files hook silent with both enabled"
 
+echo "== both hooks: commits made in Bitbucket's web editor"
+# web_edit BRANCH PATH CONTENT MESSAGE: what the web editor sends to create a file; prints the answer, then its HTTP code.
+web_edit() {
+  curl -s -u $AUTH -X PUT "$BB/rest/api/1.0/projects/$P3/repos/files/browse/$2" --form-string "branch=$1" \
+    --form-string "content=$3" --form-string "message=$4" -w '\nHTTP %{http_code}'
+}
+expect_http() { # NAME WANT_CODE GREP_PATTERN OUTPUT
+  if grep -q "^HTTP $2\$" <<<"$4" && { [ -z "$3" ] || grep -q -- "$3" <<<"$4"; }; then ok "$1"; else ko "$1"; echo "$4" | sed 's/^/    /'; fi
+}
+for b in feature/web1 feature/web2 feature/web3 bugfix/web4; do git -C "$FR" push -q origin "origin/main:refs/heads/$b" 2>/dev/null; done
+out=$(web_edit feature/web1 notes.txt "hello" "wip: stuff");     expect_http "web edit: message rejected, with its findings" 400 'error: \[type\]' "$out"
+grep -q 'for example \\"fix: wrong total\\"' <<<"$out" && ok "web edit: the rejection says how to write the message" || ko "web edit: no advice in the rejection"
+out=$(web_edit feature/web2 notes.txt "hello" "docs: add notes"); expect_http "web edit: valid message and file saved" 200 '"message":"docs: add notes"' "$out"
+out=$(web_edit feature/web3 .env "PASSWORD=x" "feat: add env");  expect_http "web edit: secret rejected, with its findings" 400 'error: \[secrets\] .env matches' "$out"
+grep -q 'The file was not saved' <<<"$out" && ok "web edit: the rejection says the file was not saved" || ko "web edit: no advice for the file"
+out=$(web_edit bugfix/web4 .env "PASSWORD=x" "wip: stuff");      expect_http "web edit: branch not checked, saved" 200 "" "$out"
+
 echo "== files hook: settings validation (REST)"
 body=$(api -w '\n%{http_code}' -X PUT "$BB/rest/api/1.0/projects/$P3/settings/hooks/$FILES_HOOK/settings" -d '{"forbiddenPatterns":"[abc","maxFileSize":"x","modifiedFiles":"error","onFailure":"sometimes"}')
 code=$(tail -1 <<<"$body")

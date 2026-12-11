@@ -6,8 +6,8 @@ import com.atlassian.bitbucket.content.ContentService;
 import com.atlassian.bitbucket.hook.repository.PreRepositoryHook;
 import com.atlassian.bitbucket.hook.repository.PreRepositoryHookContext;
 import com.atlassian.bitbucket.hook.repository.RepositoryHookCommitFilter;
+import com.atlassian.bitbucket.hook.repository.RepositoryHookRequest;
 import com.atlassian.bitbucket.hook.repository.RepositoryHookResult;
-import com.atlassian.bitbucket.hook.repository.RepositoryPushHookRequest;
 import com.atlassian.bitbucket.scope.Scope;
 import com.atlassian.bitbucket.setting.Settings;
 import com.atlassian.bitbucket.setting.SettingsValidationErrors;
@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
  * listener, except when the check cannot start and the hook settings say to fail closed. It also validates the hook
  * settings form.
  */
-public class FilesHook implements PreRepositoryHook<RepositoryPushHookRequest>, SettingsValidator {
+public class FilesHook implements PreRepositoryHook<RepositoryHookRequest>, SettingsValidator {
 
     private static final Logger log = LoggerFactory.getLogger(FilesHook.class);
 
@@ -61,11 +61,11 @@ public class FilesHook implements PreRepositoryHook<RepositoryPushHookRequest>, 
     @Nonnull
     @Override
     public RepositoryHookResult preUpdate(
-            @Nonnull PreRepositoryHookContext context, @Nonnull RepositoryPushHookRequest push) {
+            @Nonnull PreRepositoryHookContext context, @Nonnull RepositoryHookRequest push) {
         var pusherTerminal = PusherTerminal.of(push, CheckedSubject.FILES);
         var onFailure = FailureMode.OPEN;
         try {
-            if (pushTranslation.isGitPush(push)) {
+            if (pushTranslation.isChecked(push)) {
                 var policy = filesPolicy(context, push);
                 onFailure = policy.onFailure();
                 checkPushedFiles
@@ -95,7 +95,7 @@ public class FilesHook implements PreRepositoryHook<RepositoryPushHookRequest>, 
         filesSettingsParser.filesPolicy(settings.asMap(), errors::addFieldError);
     }
 
-    private FilesPolicy filesPolicy(PreRepositoryHookContext context, RepositoryPushHookRequest push) {
+    private FilesPolicy filesPolicy(PreRepositoryHookContext context, RepositoryHookRequest push) {
         return filesSettingsParser.filesPolicy(
                 context.getSettings().asMap(),
                 (key, problem) -> log.warn(

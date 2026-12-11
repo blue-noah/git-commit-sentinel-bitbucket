@@ -181,13 +181,35 @@ class ConventionalCommitsHookTest {
     }
 
     @Test
-    void otherTriggersAreIgnored() {
+    void aCommitMadeInTheWebEditorIsCheckedAndItsRejectionShowsTheFindings() {
         // given
-        var fileEdit = push(branch("feature/x", RefChangeType.UPDATE));
-        given(fileEdit.getTrigger()).willReturn(StandardRepositoryHookTrigger.FILE_EDIT);
+        var webEdit = push(branch("feature/x", RefChangeType.UPDATE));
+        given(webEdit.getTrigger()).willReturn(StandardRepositoryHookTrigger.FILE_EDIT);
 
         // when
-        var result = sut.preUpdate(context, fileEdit);
+        var result = sut.preUpdate(context, webEdit);
+        var callback = registeredCallback();
+        callback.onCommitAdded(commit("refs/heads/feature/x", "wip: x", 1));
+        var verdict = callback.getResult();
+
+        // then
+        then(result).matches(RepositoryHookResult::isAccepted, "accepted");
+        then(verdict).matches(RepositoryHookResult::isRejected, "rejected");
+        then(verdict.getVetoes().get(0).getDetailedMessage())
+                .contains("error: [type]")
+                .contains("for example \"fix: wrong total\"")
+                .doesNotContain("see above");
+        then(terminalOutput.toString()).isEmpty();
+    }
+
+    @Test
+    void pullRequestMergesAreNotChecked() {
+        // given
+        var merge = push(branch("feature/x", RefChangeType.UPDATE));
+        given(merge.getTrigger()).willReturn(StandardRepositoryHookTrigger.PULL_REQUEST_MERGE);
+
+        // when
+        var result = sut.preUpdate(context, merge);
 
         // then
         then(result).matches(RepositoryHookResult::isAccepted, "accepted");

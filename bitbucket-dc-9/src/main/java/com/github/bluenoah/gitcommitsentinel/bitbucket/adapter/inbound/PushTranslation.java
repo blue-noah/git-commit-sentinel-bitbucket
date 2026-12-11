@@ -2,7 +2,8 @@ package com.github.bluenoah.gitcommitsentinel.bitbucket.adapter.inbound;
 
 import com.atlassian.bitbucket.auth.AuthenticationContext;
 import com.atlassian.bitbucket.hook.repository.CommitAddedDetails;
-import com.atlassian.bitbucket.hook.repository.RepositoryPushHookRequest;
+import com.atlassian.bitbucket.hook.repository.RepositoryHookRequest;
+import com.atlassian.bitbucket.hook.repository.RepositoryHookTrigger;
 import com.atlassian.bitbucket.hook.repository.StandardRepositoryHookTrigger;
 import com.atlassian.bitbucket.repository.RefChange;
 import com.atlassian.bitbucket.repository.RefChangeType;
@@ -12,14 +13,18 @@ import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushedCommit;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushedRef;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 final class PushTranslation {
 
-    boolean isGitPush(RepositoryPushHookRequest push) {
-        return push.getTrigger() == StandardRepositoryHookTrigger.REPO_PUSH;
+    private static final Set<RepositoryHookTrigger> CHECKED_TRIGGERS =
+            Set.of(StandardRepositoryHookTrigger.REPO_PUSH, StandardRepositoryHookTrigger.FILE_EDIT);
+
+    boolean isChecked(RepositoryHookRequest push) {
+        return CHECKED_TRIGGERS.contains(push.getTrigger());
     }
 
-    List<PushedRef> pushedRefs(RepositoryPushHookRequest push) {
+    List<PushedRef> pushedRefs(RepositoryHookRequest push) {
         return push.getRefChanges().stream().map(this::pushedRef).toList();
     }
 
@@ -39,7 +44,7 @@ final class PushTranslation {
                 ref.getDisplayId());
     }
 
-    String repositoryName(RepositoryPushHookRequest push) {
+    String repositoryName(RepositoryHookRequest push) {
         return "%s/%s"
                 .formatted(
                         push.getRepository().getProject().getKey(),
