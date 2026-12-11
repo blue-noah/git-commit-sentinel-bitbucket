@@ -127,23 +127,36 @@
     same rules, same names, same defaults. The client hook gives feedback at commit time; this plugin enforces on push.</p>
 
   <h2>Is it for you?</h2>
-  <p>It fits if you run Bitbucket Data Center 9.4 and want to:</p>
+  <p>Developers send their work to Bitbucket with <code>git push</code>. This plugin looks at each push before
+    Bitbucket accepts it, and turns away the ones that break your team's rules, with a message that says what to fix.</p>
+  <p>It fits if you run Bitbucket Data Center 9.4 and want:</p>
   <ul>
-    <li><strong>Enforce Conventional Commits on the server</strong>, for everyone, so that changelogs and version bumps
-      generated from commit messages can rely on them.</li>
-    <li><strong>Keep secrets out of the history</strong>: private keys, keystores, <code>.env</code> files, credentials,
-      Terraform state, rejected before they reach the repository. Bitbucket's own secret scanning finds them after the
-      push, but does not block it.</li>
-    <li><strong>Keep repositories small and clean</strong>: no build output, <code>node_modules/</code>, jars, dumps,
-      oversized files, binaries that are not images, <code>.DS_Store</code>.</li>
-    <li><strong>Roll it out across many repositories</strong>: once per project, overridden per repository, warnings
-      first and errors later, from the UI or REST.</li>
-    <li><strong>Leave CI and release bots alone</strong>, and <strong>never block files already in a repository</strong>:
-      only what a push adds can be an error.</li>
+    <li><strong>Commit messages everyone can read, and tools can use</strong>: each change follows Conventional Commits
+      (<code>feat: add login</code>), so that tools can write the release notes and pick the next version number.
+      Nobody has to install anything on their computer.</li>
+    <li><strong>No passwords or keys in the code</strong>: private keys, <code>.env</code> files, credentials,
+      Terraform state are refused before they reach Bitbucket. Once in git, a secret stays in the history and has to
+      be changed everywhere; Bitbucket's own secret scanning finds it only after the push.</li>
+    <li><strong>Build results out of the repository</strong>: compiled classes, <code>target/</code>,
+      <code>node_modules/</code>, executables, native libraries. Every build makes them again from the source.</li>
+    <li><strong>Packages and images in the artifact repository, not in git</strong>: jars, wars, Python wheels, NuGet,
+      npm and Ruby packages, zip and tar archives, rpm and deb packages, installers, ISO and virtual machine disks,
+      saved container images belong in Artifactory, Nexus or a registry. Git keeps every version of every file
+      forever, so each one committed makes every clone slower.</li>
+    <li><strong>No big or binary files by mistake</strong>: dumps, files above 10 MiB, binary files that are not
+      images (a Go program built for Linux, a SQLite database), <code>.DS_Store</code>.</li>
+    <li><strong>A gradual rollout</strong>: once per project, adjusted per repository, warnings first and errors
+      later, from the Bitbucket screens or by script (REST).</li>
+    <li><strong>Automation left alone, and existing work never blocked</strong>: CI and release accounts are never
+      checked, and only what a push adds can be refused.</li>
   </ul>
-  <p>It does not fit if you need Bitbucket Cloud or a version before 9.4, checks on commits made in the Bitbucket UI
-    (web edits, pull request merges), secrets found inside any file (files are recognised by path, size and first
-    bytes), or another commit convention, such as a required Jira issue key.</p>
+  <p>It does not fit if you need Bitbucket Cloud or a version before 9.4, secrets found inside any file (a file is
+    recognised by its name, size and first bytes), or another commit convention, such as a required Jira issue key.
+    Changes made in the Bitbucket web interface (a file edited in the browser and its commit message) are not checked
+    yet: support is planned for the next version.</p>
+  <p>Merges are never checked, by design: merging a pull request, or <code>main</code> into a branch, brings in commits
+    already checked when they were pushed to their own branch, and the merge commit's message is written by Bitbucket
+    or git, not by the developer.</p>
 
   <h2>Install</h2>
   <p>Download <code>git-commit-sentinel-bitbucket-dc-9-&lt;version&gt;.jar</code> from the
@@ -208,7 +221,8 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
     <tr><th>Rule</th><th>Default</th><th>Checks</th></tr>
     <tr><td><code>secrets</code></td><td>error</td><td>private keys, keystores, <code>.env</code>, credential files, Terraform state</td></tr>
     <tr><td><code>dumps</code></td><td>error</td><td>heap, core and database dumps</td></tr>
-    <tr><td><code>build-output</code></td><td>error</td><td><code>target/</code>, <code>node_modules/</code>, compiled files, jars</td></tr>
+    <tr><td><code>build-output</code></td><td>error</td><td><code>target/</code>, <code>node_modules/</code>, compiled files, executables, native libraries</td></tr>
+    <tr><td><code>artifacts</code></td><td>error</td><td>packages, archives and disk images that belong in an artifact repository: jars, wheels, zips, rpms, ISOs</td></tr>
     <tr><td><code>os-files</code></td><td>error</td><td><code>.DS_Store</code>, <code>Thumbs.db</code>, <code>desktop.ini</code></td></tr>
     <tr><td><code>local-files</code></td><td>warn</td><td>IDE and editor files, logs, backups</td></tr>
     <tr><td><code>custom</code></td><td>error</td><td>your <code>forbiddenPatterns</code></td></tr>
@@ -245,6 +259,10 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
   <details>
     <summary>Which branches are checked?</summary>
     <p><code>feature/.+</code> by default. <code>branchPattern</code> is a Java regex on the whole branch name: <code>(feature|bugfix|hotfix)/.+</code> for several prefixes, <code>.+</code> for every branch.</p>
+  </details>
+  <details>
+    <summary>The build needs a jar, a zip or another package: how do I commit it?</summary>
+    <p>Publish it to the artifact repository (Artifactory, Nexus, a registry) and let the build download it. If it must stay in git, add it to <code>allowedPatterns</code>, or set <code>rule-artifacts</code> to <code>warn</code>.</p>
   </details>
   <details>
     <summary>A legitimate file is rejected: what do I do?</summary>

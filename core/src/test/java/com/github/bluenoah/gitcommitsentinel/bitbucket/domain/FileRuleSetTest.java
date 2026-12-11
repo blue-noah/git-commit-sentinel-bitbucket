@@ -100,9 +100,51 @@ class FileRuleSetTest {
             lib.o                               | build-output
             lib.so                              | build-output
             lib.dylib                           | build-output
-            libs/guava.jar                      | build-output
-            app.war                             | build-output
-            app.ear                             | build-output
+            bin/tool.exe                        | build-output
+            bin/native.DLL                      | build-output
+            bin/tool.pdb                        | build-output
+            obj/main.obj                        | build-output
+            lib/libfoo.a                        | build-output
+            lib/foo.lib                         | build-output
+            web/app.wasm                        | build-output
+            src/a.pyo                           | build-output
+            src/app.egg-info/PKG-INFO           | build-output
+            web/.next/server/app.js             | build-output
+            libs/guava.jar                      | artifacts
+            app.war                             | artifacts
+            app.ear                             | artifacts
+            android/lib.aar                     | artifacts
+            dist/app-1.0-py3-none-any.whl       | artifacts
+            dist/app-1.0-py3.12.egg             | artifacts
+            packages/App.1.0.0.nupkg            | artifacts
+            packages/App.1.0.0.snupkg           | artifacts
+            vendor/rake-13.0.gem                | artifacts
+            app-1.0.0.tgz                       | artifacts
+            release.zip                         | artifacts
+            backup.tar                          | artifacts
+            backup.tar.gz                       | artifacts
+            backup.tar.bz2                      | artifacts
+            backup.tar.xz                       | artifacts
+            backup.tar.zst                      | artifacts
+            assets.7z                           | artifacts
+            assets.RAR                          | artifacts
+            dist/app-1.0.x86_64.rpm             | artifacts
+            dist/app_1.0_amd64.deb              | artifacts
+            dist/app.apk                        | artifacts
+            dist/app.aab                        | artifacts
+            dist/App.ipa                        | artifacts
+            dist/setup.msi                      | artifacts
+            dist/App.dmg                        | artifacts
+            dist/app.snap                       | artifacts
+            dist/App.AppImage                   | artifacts
+            images/ubuntu.iso                   | artifacts
+            images/disk.img                     | artifacts
+            images/vm.vmdk                      | artifacts
+            images/vm.vdi                       | artifacts
+            images/vm.vhd                       | artifacts
+            images/vm.vhdx                      | artifacts
+            images/vm.qcow2                     | artifacts
+            images/appliance.ova                | artifacts
             .DS_Store                           | os-files
             img/Thumbs.db                       | os-files
             desktop.ini                         | os-files
@@ -158,6 +200,11 @@ class FileRuleSetTest {
                 ".npmrc",
                 "dist/index.js",
                 "build/Dockerfile",
+                "bin/run.sh",
+                "deploy/app.ovf",
+                "docs/zip-format.md",
+                "src/archive/Tar.java",
+                "img/logo.png",
                 "core/src/main/java/Core.java",
                 "docs/logo.svg"
             })
@@ -469,7 +516,15 @@ class FileRuleSetTest {
         // then
         then(ruleNames)
                 .containsExactly(
-                        "secrets", "dumps", "build-output", "os-files", "local-files", "custom", "file-size", "binary");
+                        "secrets",
+                        "dumps",
+                        "build-output",
+                        "artifacts",
+                        "os-files",
+                        "local-files",
+                        "custom",
+                        "file-size",
+                        "binary");
     }
 
     @Test

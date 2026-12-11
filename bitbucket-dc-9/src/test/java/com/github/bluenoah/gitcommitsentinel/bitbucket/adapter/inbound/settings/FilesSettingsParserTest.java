@@ -78,7 +78,15 @@ class FilesSettingsParserTest {
         // then
         then(policy.fileRuleConfig().configuredLevels())
                 .containsOnlyKeys(
-                        "secrets", "dumps", "build-output", "os-files", "local-files", "custom", "file-size", "binary");
+                        "secrets",
+                        "dumps",
+                        "build-output",
+                        "artifacts",
+                        "os-files",
+                        "local-files",
+                        "custom",
+                        "file-size",
+                        "binary");
     }
 
     @Test

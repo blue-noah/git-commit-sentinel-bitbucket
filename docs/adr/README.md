@@ -28,3 +28,4 @@ no decision.
 | [0017](0017-push-timings-on-every-ci-run.md) | Push timings on every CI run |
 | [0018](0018-files-hook-first-bytes-before-size.md) | Files hook: first bytes before the size (amends 0014) |
 | [0019](0019-concurrent-pushes-on-main.md) | Concurrent pushes measured on main |
+| [0020](0020-files-hook-artifacts-rule.md) | Files hook: packages and images belong in an artifact repository (amends 0013) |
