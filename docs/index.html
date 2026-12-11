@@ -231,7 +231,7 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
   </table>
   <p>Its keys: <code>branchPattern</code>, <code>rule-&lt;name&gt;</code>, <code>modifiedFiles</code>,
     <code>forbiddenPatterns</code> and <code>allowedPatterns</code> (gitignore-style globs, one per line),
-    <code>maxFileSize</code>, <code>maxCommits</code>, <code>maxFiles</code>, <code>bypassUsers</code>,
+    <code>maxFileSize</code>, <code>maxCommits</code>, <code>maxFiles</code>, <code>maxSeconds</code>, <code>bypassUsers</code>,
     <code>onFailure</code>.</p>
 
   <p>The files hook adds a few milliseconds per added file to a push; the commit messages hook, nothing measurable.
@@ -274,7 +274,11 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
   </details>
   <details>
     <summary>What happens if the hook fails, or a push is too large to check?</summary>
-    <p>The push is accepted with a warning and the error is logged (<code>onFailure: open</code>, the default); with <code>closed</code> it is rejected. Past <code>maxCommits</code> (500) or <code>maxFiles</code> (5,000) the same; errors found before still reject.</p>
+    <p>The push is accepted with a warning and the error is logged (<code>onFailure: open</code>, the default); with <code>closed</code> it is rejected. Past <code>maxCommits</code> (500), <code>maxFiles</code> (5,000) or <code>maxSeconds</code> (30) the same; errors found before still reject.</p>
+  </details>
+  <details>
+    <summary>Can a slow push freeze Bitbucket?</summary>
+    <p>No. A push holds one of the git operations Bitbucket runs at once while the hooks run, and the files hook stops checking after <code>maxSeconds</code> (30 by default), whatever the size of the push or the load of the server.</p>
   </details>
   <details>
     <summary>Does it read file contents, or send anything anywhere?</summary>

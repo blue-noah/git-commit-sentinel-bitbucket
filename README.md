@@ -219,6 +219,7 @@ a trailing `/` matches a directory at any depth, any other `/` anchors the patte
 | Allowed patterns (`allowedPatterns`) | globs, one per line, exempt from every rule but `file-size`; added to the built-in ones |
 | Max file size (`maxFileSize`) | MiB; default 10 |
 | Max commits / files per push (`maxCommits`, `maxFiles`) | past either, or past the changes Bitbucket lists per commit (`page.max.changes`, default 1000), the push is not all checked and is handled as a failure (see `onFailure`); errors found before still reject; defaults 500 and 5000 |
+| Max seconds per push (`maxSeconds`) | the time spent checking a push; past it, the rest is not checked and the push is handled as a failure, as above, so that a slow push never holds one of Bitbucket's git operations for long; default 30 |
 | Bypass users (`bypassUsers`) | usernames, one per line (or comma-separated); never checked |
 | On failure (`onFailure`) | `default` / `open` / `closed`; default `open` |
 
@@ -260,8 +261,14 @@ commit to main, for one push and for up to 500 developers pushing at once:
 
 **What happens if the hook fails, or a push is too large to check?**
 The push is accepted with a warning and the error is logged (`onFailure: open`, the default); with
-`onFailure: closed` it is rejected. A push past `maxCommits` (500) or `maxFiles` (5,000) is handled the same way;
-errors found before the limit still reject it.
+`onFailure: closed` it is rejected. A push past `maxCommits` (500), `maxFiles` (5,000) or `maxSeconds` (30) is
+handled the same way; errors found before the limit still reject it.
+
+**Can a slow push freeze Bitbucket?**
+No. Bitbucket runs a limited number of git operations at once, and a push holds one while the hooks run. The files
+hook stops checking after `maxSeconds` (30 by default), whatever the size of the push or the load of the server
+([ADR 0021](docs/adr/0021-files-hook-time-limit.md)); it never interrupts a read in progress, so it can go past
+the limit by one read at most.
 
 **Does it read file contents, or send anything anywhere?**
 It reads only the size and the first 8000 bytes of added files, never a whole file. It stores nothing and makes no

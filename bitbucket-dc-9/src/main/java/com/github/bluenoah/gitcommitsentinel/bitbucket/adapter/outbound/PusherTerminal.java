@@ -61,9 +61,14 @@ public final class PusherTerminal implements PushReport {
 
     public void limitReached(PushLimits limits, FailureMode onFailure) {
         line("""
-                %s: %s were not all checked: the push goes past the limit of %s commits or %s files, or a commit \
-                changes more files than Bitbucket lists; the push is %s.""".formatted(
-                severity(onFailure), subject.checked(), limits.maxCommits(), limits.maxFiles(), outcome(onFailure)));
+                %s: %s were not all checked: the push goes past the limits of the check (%s commits, %s files, \
+                %s seconds), or a commit changes more files than Bitbucket lists; the push is %s.""".formatted(
+                        severity(onFailure),
+                        subject.checked(),
+                        limits.maxCommits(),
+                        limits.maxFiles(),
+                        limits.maxSeconds(),
+                        outcome(onFailure)));
     }
 
     private String severity(FailureMode onFailure) {

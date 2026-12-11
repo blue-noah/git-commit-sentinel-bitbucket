@@ -10,9 +10,11 @@ import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.FileRuleConfig;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.FileRuleSet;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.Level;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleViolation;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
+import java.util.function.LongSupplier;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.mockito.BDDMockito;
@@ -21,9 +23,11 @@ class PushedFilesCheckTest {
 
     private static final String FEATURE = "refs/heads/feature/x";
     private static final byte[] ZIP = HexFormat.of().parseHex("504b030400");
+    private static final long TEN_SECONDS = Duration.ofSeconds(10).toNanos();
 
     private final PushReport report = mock(PushReport.class);
     private final InMemoryRepositoryFiles repositoryFiles = new InMemoryRepositoryFiles();
+    private final LongSupplier tenSecondsPerRead = () -> repositoryFiles.reads().size() * TEN_SECONDS;
 
     private PushedFilesCheck check(PushLimits limits) {
         var policy = new FilesPolicy(
@@ -31,11 +35,12 @@ class PushedFilesCheckTest {
                 FileRuleConfig.defaults(),
                 limits,
                 FailureMode.OPEN);
-        return new PushedFilesCheck(FileRuleSet.standard(), policy, Set.of(FEATURE), report, repositoryFiles);
+        return new PushedFilesCheck(
+                FileRuleSet.standard(), policy, Set.of(FEATURE), report, repositoryFiles, tenSecondsPerRead);
     }
 
     private PushedFilesCheck sut() {
-        return check(new PushLimits(PushLimits.DEFAULT_MAX_COMMITS, PushLimits.DEFAULT_MAX_FILES));
+        return check(new PushLimits(100, 100, 3600));
     }
 
     static PushedCommit commit(String id, String refId, int parentCount) {
@@ -152,7 +157,7 @@ class PushedFilesCheckTest {
     void pastTheCommitLimitTheRestIsLeftUncheckedAndStreamingStops() {
         // given
         repositoryFiles.commit("c1", added(".env")).commit("c2", added(".env")).commit("c3", added(".env"));
-        var sut = check(new PushLimits(2, 100));
+        var sut = check(new PushLimits(2, 100, 3600));
 
         // when
         var first = sut.check(commit("c1", FEATURE, 1));
@@ -170,7 +175,7 @@ class PushedFilesCheckTest {
     void commitsNotCheckedDoNotCountTowardsTheLimit() {
         // given
         repositoryFiles.commit("c2", added(".env"));
-        var sut = check(new PushLimits(1, 100));
+        var sut = check(new PushLimits(1, 100, 3600));
 
         // when
         sut.check(commit("c1", FEATURE, 2));
@@ -186,7 +191,7 @@ class PushedFilesCheckTest {
     void pastTheFileLimitTheRestIsLeftUncheckedAndStreamingStops() {
         // given
         repositoryFiles.commit("c1", added("a.txt"), added(".env")).commit("c2", added("b.pem"), added("c.pem"));
-        var sut = check(new PushLimits(100, 3));
+        var sut = check(new PushLimits(100, 3, 3600));
 
         // when
         var first = sut.check(commit("c1", FEATURE, 1));
@@ -204,7 +209,7 @@ class PushedFilesCheckTest {
     void theFilesOfACommitStopBeingStreamedAtTheFileLimit() {
         // given
         repositoryFiles.commit("c1", added("a.txt"), added("b.txt"), added("c.txt"));
-        var sut = check(new PushLimits(100, 1));
+        var sut = check(new PushLimits(100, 1, 3600));
 
         // when
         sut.check(commit("c1", FEATURE, 1));
@@ -217,7 +222,7 @@ class PushedFilesCheckTest {
     void aCommitWhoseChangesTheRepositoryTruncatesGoesPastTheLimitsAndItsErrorsStillCount() {
         // given
         repositoryFiles.commit("c1", added(".env")).truncated("c1");
-        var sut = check(new PushLimits(100, 5000));
+        var sut = check(new PushLimits(100, 5000, 3600));
 
         // when
         var keepStreaming = sut.check(commit("c1", FEATURE, 1));
@@ -230,10 +235,78 @@ class PushedFilesCheckTest {
     }
 
     @Test
+    void pastTheTimeLimitTheNextCommitIsNotEvenListedAndStreamingStops() {
+        // given every read from the repository takes ten seconds
+        repositoryFiles
+                .commit("c1", added("a.txt"))
+                .commit("c2", added("b.txt"))
+                .commit("c3", added("c.txt"));
+        var sut = check(new PushLimits(100, 100, 20));
+
+        // when
+        var first = sut.check(commit("c1", FEATURE, 1));
+        var second = sut.check(commit("c2", FEATURE, 1));
+        var third = sut.check(commit("c3", FEATURE, 1));
+        var verdict = sut.finish();
+
+        // then
+        then(List.of(first, second, third)).containsExactly(true, false, false);
+        then(verdict).isEqualTo(new PushedFilesVerdict(0, true));
+        then(repositoryFiles.reads()).containsExactly("changes c1", "first 8000 bytes c1:a.txt");
+    }
+
+    @Test
+    void errorsFoundBeforeTheTimeLimitStillCount() {
+        // given every read from the repository takes ten seconds
+        repositoryFiles.commit("c1", added(".env"), added("a.txt"), added("b.txt"));
+        var sut = check(new PushLimits(100, 100, 20));
+
+        // when
+        sut.check(commit("c1", FEATURE, 1));
+        var verdict = sut.finish();
+
+        // then
+        then(verdict).isEqualTo(new PushedFilesVerdict(1, true));
+    }
+
+    @Test
+    void theFilesOfACommitStopBeingStreamedAtTheTimeLimit() {
+        // given every read from the repository takes ten seconds
+        repositoryFiles.commit("c1", added("a.txt"), added("b.txt"), added("c.txt"), added("d.txt"));
+        var sut = check(new PushLimits(100, 100, 30));
+
+        // when
+        var keepStreaming = sut.check(commit("c1", FEATURE, 1));
+        var verdict = sut.finish();
+
+        // then
+        then(keepStreaming).isFalse();
+        then(verdict.limitReached()).isTrue();
+        then(repositoryFiles.offeredFiles()).containsExactly("a.txt", "b.txt", "c.txt");
+        then(repositoryFiles.reads())
+                .containsExactly("changes c1", "first 8000 bytes c1:a.txt", "first 8000 bytes c1:b.txt");
+    }
+
+    @Test
+    void justBeforeTheTimeLimitTheCheckGoesOn() {
+        // given every read from the repository takes ten seconds
+        repositoryFiles.commit("c1", added("a.txt"), added("b.txt"));
+        var sut = check(new PushLimits(100, 100, 31));
+
+        // when
+        var keepStreaming = sut.check(commit("c1", FEATURE, 1));
+        var verdict = sut.finish();
+
+        // then
+        then(keepStreaming).isTrue();
+        then(verdict.limitReached()).isFalse();
+    }
+
+    @Test
     void exactlyReachingTheLimitsIsNotGoingPastThem() {
         // given
         repositoryFiles.commit("c1", added("a.txt"), added("b.txt"));
-        var sut = check(new PushLimits(1, 2));
+        var sut = check(new PushLimits(1, 2, 3600));
 
         // when
         var keepStreaming = sut.check(commit("c1", FEATURE, 1));

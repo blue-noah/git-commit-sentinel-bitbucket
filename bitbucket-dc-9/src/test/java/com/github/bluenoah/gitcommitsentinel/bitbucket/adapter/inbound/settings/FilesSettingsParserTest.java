@@ -31,7 +31,7 @@ class FilesSettingsParserTest {
         then(policy.scope().branchPattern()).isEqualTo(PushScope.DEFAULT_BRANCH_PATTERN);
         then(policy.scope().bypassUsernames()).isEmpty();
         then(policy.fileRuleConfig()).isEqualTo(FileRuleConfig.defaults());
-        then(policy.limits()).isEqualTo(new PushLimits(500, 5000));
+        then(policy.limits()).isEqualTo(new PushLimits(500, 5000, 30));
         then(policy.onFailure()).isEqualTo(FailureMode.OPEN);
         then(reportedProblems).isEmpty();
     }
@@ -49,6 +49,7 @@ class FilesSettingsParserTest {
         hookSettings.put("maxFileSize", 50);
         hookSettings.put("maxCommits", "10");
         hookSettings.put("maxFiles", " 20 ");
+        hookSettings.put("maxSeconds", "5");
         hookSettings.put("onFailure", "closed");
 
         // when
@@ -61,7 +62,7 @@ class FilesSettingsParserTest {
                 .containsOnly(Map.entry("secrets", Level.WARN), Map.entry("binary", Level.OFF));
         then(policy.fileRuleConfig().modifiedFilesLevel()).isEqualTo(Level.OFF);
         then(policy.fileRuleConfig().maxFileSizeMib()).isEqualTo(50);
-        then(policy.limits()).isEqualTo(new PushLimits(10, 20));
+        then(policy.limits()).isEqualTo(new PushLimits(10, 20, 5));
         then(policy.onFailure()).isEqualTo(FailureMode.CLOSED);
         then(reportedProblems).isEmpty();
     }
@@ -140,14 +141,15 @@ class FilesSettingsParserTest {
     @Test
     void invalidNumbersAreReportedAndFallBackToTheDefaults() {
         // when
-        var policy = parse(Map.of("maxFileSize", "big", "maxCommits", "0", "maxFiles", "-1", "rule-dumps", "fatal"));
+        var policy = parse(Map.of(
+                "maxFileSize", "big", "maxCommits", "0", "maxFiles", "-1", "rule-dumps", "fatal", "maxSeconds", "0"));
 
         // then
         then(policy.fileRuleConfig().maxFileSizeMib()).isEqualTo(10);
-        then(policy.limits()).isEqualTo(new PushLimits(500, 5000));
+        then(policy.limits()).isEqualTo(new PushLimits(500, 5000, 30));
         then(policy.fileRuleConfig().configuredLevels()).isEmpty();
         then(reportedProblems)
-                .containsOnlyKeys("maxFileSize", "maxCommits", "maxFiles", "rule-dumps")
+                .containsOnlyKeys("maxFileSize", "maxCommits", "maxFiles", "maxSeconds", "rule-dumps")
                 .containsEntry("maxFileSize", "Must be a positive integer, got \"big\".");
     }
 }

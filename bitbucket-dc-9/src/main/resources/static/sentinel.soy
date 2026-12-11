@@ -111,6 +111,13 @@
         {param config: $config /}
         {param errors: $errors /}
     {/call}
+    {call .text}
+        {param name: 'maxSeconds' /}
+        {param label: 'Max seconds per push' /}
+        {param description: 'Time spent checking a push, so that a slow push never holds Bitbucket for long; past it, the push is handled as a failure. Default: 30' /}
+        {param config: $config /}
+        {param errors: $errors /}
+    {/call}
     {call .textarea}
         {param name: 'bypassUsers' /}
         {param label: 'Bypass users' /}

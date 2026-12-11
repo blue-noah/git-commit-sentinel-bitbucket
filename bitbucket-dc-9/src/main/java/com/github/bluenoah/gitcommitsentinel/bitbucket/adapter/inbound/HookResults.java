@@ -20,10 +20,10 @@ final class HookResults {
         pusherTerminal.limitReached(limits, onFailure);
         return onFailure == FailureMode.OPEN
                 ? RepositoryHookResult.accepted()
-                : RepositoryHookResult.rejected(
-                        "Push too large to check", """
-                        The push goes past the limit of %s commits or %s files that git-commit-sentinel-bitbucket \
-                        checks, or a commit changes more files than Bitbucket lists. Push it in smaller parts, or ask \
-                        your Bitbucket administrator.""".formatted(limits.maxCommits(), limits.maxFiles()));
+                : RepositoryHookResult.rejected("Push too large to check", """
+                        The push goes past what git-commit-sentinel-bitbucket checks (%s commits, %s files, \
+                        %s seconds), or a commit changes more files than Bitbucket lists. Push it in smaller parts, or \
+                        ask your Bitbucket administrator.""".formatted(
+                                limits.maxCommits(), limits.maxFiles(), limits.maxSeconds()));
     }
 }
