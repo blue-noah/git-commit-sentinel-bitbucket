@@ -145,27 +145,47 @@ jobs:
           path: load/
           if-no-files-found: error
 
-  history:
-    # On main only, append the summaries of perf and load to history.jsonl and load.jsonl on the perf-data branch, which
-    # docs/performance.html and docs/concurrency.html chart. Each try starts again from the branch as it is, so
-    # concurrent runs cannot conflict.
-    if: >
-      always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      && (needs.perf.result == 'success' || needs.load.result == 'success')
-    needs: [perf, load]
+  history-perf:
+    # On main only, append the summary of perf to history.jsonl on the perf-data branch, which docs/performance.html
+    # charts. A job of its own, so it does not wait for load, which takes up to two hours.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: perf
     runs-on: ubuntu-24.04
     permissions:
       contents: write # push to perf-data
     steps:
+      - name: Checkout the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Download the timings of one push
-        if: needs.perf.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: perf
           path: perf
 
+      - name: Append to the history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/append-history.sh perf/summary.jsonl history.jsonl
+
+  history-load:
+    # On main only, append the summary of load to load.jsonl on the perf-data branch, which docs/concurrency.html charts.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: load
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # push to perf-data
+    steps:
+      - name: Checkout the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Download the timings of concurrent pushes
-        if: needs.load.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: load
@@ -174,25 +194,4 @@ jobs:
       - name: Append to the history
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          append() { # SUMMARY FILE
-            for attempt in 1 2 3 4 5; do
-              rm -rf data && git init -q data
-              git -C data remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
-              if git -C data fetch -q --depth 1 origin perf-data; then
-                git -C data checkout -q -B perf-data FETCH_HEAD
-              else
-                git -C data checkout -q --orphan perf-data
-              fi
-              cat "$1" >> "data/$2"
-              git -C data add "$2"
-              git -C data commit -q -m "chore(perf): record $2 of ${GITHUB_SHA::7}, run $GITHUB_RUN_ID"
-              git -C data push -q origin perf-data && return 0
-              sleep $((attempt * 10))
-            done
-            return 1
-          }
-          if [ -f perf/summary.jsonl ]; then append perf/summary.jsonl history.jsonl; fi
-          if [ -f load/summary.jsonl ]; then append load/summary.jsonl load.jsonl; fi
+        run: .github/scripts/append-history.sh load/summary.jsonl load.jsonl
