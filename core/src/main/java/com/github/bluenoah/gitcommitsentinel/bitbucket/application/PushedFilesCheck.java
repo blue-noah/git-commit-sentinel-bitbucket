@@ -15,6 +15,7 @@ public final class PushedFilesCheck {
     private final Set<String> checkedRefIds;
     private final CappedReport report;
     private final RepositoryFiles repositoryFiles;
+    private final PushedContents pushedContents;
     private final LongSupplier nanoTime;
     private final long startedAt;
 
@@ -35,6 +36,7 @@ public final class PushedFilesCheck {
         this.checkedRefIds = checkedRefIds;
         this.report = new CappedReport(report);
         this.repositoryFiles = repositoryFiles;
+        this.pushedContents = new PushedContents(repositoryFiles);
         this.nanoTime = nanoTime;
         this.startedAt = nanoTime.getAsLong();
     }
@@ -80,10 +82,7 @@ public final class PushedFilesCheck {
         filesChecked++;
         fileRuleSet
                 .violationOf(
-                        file.path(),
-                        file.isAddition(),
-                        policy.fileRuleConfig(),
-                        new PushedFileContent(repositoryFiles, commit.id(), file.path()))
+                        file.path(), file.isAddition(), policy.fileRuleConfig(), pushedContents.of(commit.id(), file))
                 .ifPresent(violations::add);
         return true;
     }

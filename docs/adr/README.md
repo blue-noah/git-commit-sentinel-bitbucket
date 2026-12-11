@@ -31,3 +31,4 @@ no decision.
 | [0020](0020-files-hook-artifacts-rule.md) | Files hook: packages and images belong in an artifact repository (amends 0013) |
 | [0021](0021-files-hook-time-limit.md) | Files hook: a time limit per push (amends 0012) |
 | [0022](0022-web-editor-commits-are-checked.md) | Commits made in the web editor are checked (amends 0006) |
+| [0023](0023-files-hook-each-content-read-once.md) | Files hook: each content read once per push, changes listed without comments (amends 0018) |

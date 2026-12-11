@@ -66,7 +66,7 @@ class PushedFilesListenerTest {
         willAnswer(invocation -> {
                     Predicate<ChangedFile> keepStreaming = invocation.getArgument(1);
                     for (var path : paths) {
-                        if (!keepStreaming.test(new ChangedFile(path, true))) {
+                        if (!keepStreaming.test(new ChangedFile(path, true, Optional.empty()))) {
                             return true;
                         }
                     }
