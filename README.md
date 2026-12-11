@@ -31,6 +31,35 @@ client hook gives feedback at commit time; this plugin enforces on push.
 - **Design decisions**: [docs/adr](docs/adr).
 - **Contributing**: [CONTRIBUTING.md](CONTRIBUTING.md) — code and test conventions.
 - **Security**: [SECURITY.md](SECURITY.md) — how to report a vulnerability privately.
+- **Is it for you?** [Use cases](#is-it-for-you) and [FAQ](#faq).
+
+## Is it for you?
+
+It fits if you run **Bitbucket Data Center 9.4** and want to:
+
+- **Enforce Conventional Commits on the server**, for everyone, so that changelogs and version bumps generated from
+  commit messages (semantic-release, release-please, commitizen) can rely on them, even for developers who never
+  installed a client hook.
+- **Keep secrets out of the history**: private keys, keystores, `.env` files, cloud and package-registry credentials,
+  Terraform state. They are rejected before they reach the repository; Bitbucket's own secret scanning finds secrets
+  after the push, but does not block it.
+- **Keep repositories small and clean**: no build output, `node_modules/`, jars, heap or database dumps, oversized
+  files, binaries that are not images, or `.DS_Store`.
+- **Roll it out across many repositories**: enable it once per project, override it per repository, start with
+  warnings and turn them into errors, all from the UI or a provisioning pipeline (REST).
+- **Leave CI and release bots alone**: their pushes are never checked (`bypassUsers`).
+- **Protect existing repositories without breaking them**: only what a push adds can be an error; files already in
+  the repository are at most a warning when edited.
+
+It does not fit if you need:
+
+- **Bitbucket Cloud**, or Bitbucket Server or Data Center before 9.4.
+- **Checks on commits made in the Bitbucket UI**: web edits and pull request merges are not checked
+  ([ADR 0006](docs/adr/0006-scope-push-only-skip-merges.md)).
+- **Secrets found inside any file**: files are recognised by their path, size and first 8000 bytes, never by scanning
+  their whole content ([ADR 0014](docs/adr/0014-content-checks-layered-by-cost.md)).
+- **Other commit message conventions**, such as a required Jira issue key: the commit messages hook checks
+  Conventional Commits only.
 
 ## What it does
 
@@ -175,6 +204,56 @@ a trailing `/` matches a directory at any depth, any other `/` anchors the patte
 
 Only the size and the first 8000 bytes of an added file are read, never the whole file
 ([ADR 0015](docs/adr/0015-files-hook-binary-files-other-than-images.md)).
+
+## FAQ
+
+**Are commits already in the repository checked?**
+No. Only commits new to the repository, pushed to a checked branch. Enabling the hook never blocks work already
+pushed.
+
+**A push was rejected: how does the developer fix it?**
+Rewrite the offending commits (`git commit --amend`, or `git rebase -i` to reword a message or drop a file) and push
+again; a branch already pushed needs `git push --force-with-lease`. Deleting the file in a new commit is not enough:
+it would stay in the history.
+
+**Which branches are checked?**
+`feature/.+` by default. `branchPattern` is a Java regex on the whole branch name: `(feature|bugfix|hotfix)/.+` for
+several prefixes, `.+` for every branch. Tags, merge commits and branch deletions are never checked.
+
+**A legitimate file is rejected (a test keystore, a vendored jar): what do I do?**
+Add it to `allowedPatterns` (gitignore-style globs, one per line) on the project or the repository: it is exempt from
+every rule but `file-size`. Or set that rule to `warn` or `off` where it does not apply.
+
+**How do I let CI or release pushes through?**
+Put their usernames in `bypassUsers`. Pushes made with an HTTP access token come from a bot user: see
+[Exempting CI pushes](#exempting-ci-pushes-made-with-an-http-access-token).
+
+**How much does it slow a push down?**
+The commit messages hook, nothing measurable. The files hook, a few milliseconds per added file. Measured on every
+commit to main, for one push and for up to 500 developers pushing at once:
+[one push](https://blue-noah.github.io/git-commit-sentinel-bitbucket/performance.html),
+[concurrent pushes](https://blue-noah.github.io/git-commit-sentinel-bitbucket/concurrency.html).
+
+**What happens if the hook fails, or a push is too large to check?**
+The push is accepted with a warning and the error is logged (`onFailure: open`, the default); with
+`onFailure: closed` it is rejected. A push past `maxCommits` (500) or `maxFiles` (5,000) is handled the same way;
+errors found before the limit still reject it.
+
+**Does it read file contents, or send anything anywhere?**
+It reads only the size and the first 8000 bytes of added files, never a whole file. It stores nothing and makes no
+network call: it uses only Bitbucket's own APIs, with no third-party library.
+
+**Does it work on a Data Center cluster?**
+It is declared Data Center compatible, and its settings are Bitbucket's own hook settings, the same on every node.
+Its end-to-end tests run on a single node.
+
+**Do developers need the client hook?**
+No. [git-commit-sentinel](https://github.com/blue-noah/git-commit-sentinel), the client-side `commit-msg` hook with the
+same rules, only gives earlier feedback: at commit time instead of at push time.
+
+**How do I turn it off quickly?**
+Disable the hook on the project or the repository (*Settings → Hooks*, or `DELETE …/settings/hooks/$HOOK/enabled`), or
+disable the app in *Administration → Manage apps*. Nothing else changes in the repositories.
 
 ## Build & test
 
