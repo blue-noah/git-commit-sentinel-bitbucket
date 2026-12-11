@@ -27,7 +27,8 @@
       what happens when many developers push at the same moment: each pushes a few times in a row, with no pause, new
       commits on a feature branch of their own, in repositories they share. It is the worst case: real developers do not
       all push in the same second. Bitbucket keeps its defaults: past the git operations it runs at once, pushes wait in
-      its queue. The developers and Bitbucket share the 4 CPUs of one GitHub-hosted runner.
+      its queue. The developers and Bitbucket share the 4 CPUs of one GitHub-hosted runner, so CI stops at 150
+      developers: at 250, that runner fails pushes even with no hook. Run e2e/load.sh on a larger machine for more.
     </p>
     <p id="meta" class="text-neutral-500">Loading…</p>
   </header>

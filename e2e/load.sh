@@ -5,7 +5,7 @@
 # of REPOS shared repositories. The worst case: real developers do not all push in the same second.
 # One CSV line per push in LOAD_OUT; the output of every push that failed or that a hook reported on goes next to it.
 #
-#   USERS="1 10 50 100 250 500" PUSHES=3 SHAPE=1x10 e2e/run.sh e2e/load.sh   # SHAPE: commits x files per commit
+#   USERS="1 10 50 100 150" PUSHES=3 SHAPE=1x10 e2e/run.sh e2e/load.sh   # SHAPE: commits x files per commit
 #
 # Every push is valid: a hook that reports anything did not check it all (a limit or a failure of its own).
 # Bitbucket keeps its defaults: past its concurrent git operations, pushes wait in its queue, and fail past its wait.
@@ -19,7 +19,7 @@ AUTH=admin:admin
 PLUGIN=com.github.bluenoah.git-commit-sentinel-bitbucket
 HOOK=$PLUGIN:git-commit-sentinel-bitbucket-hook
 FILES_HOOK=$PLUGIN:git-commit-sentinel-bitbucket-files-hook
-USERS=${USERS:-1 10 50 100 250 500}
+USERS=${USERS:-1 10 50 100 150}
 PUSHES=${PUSHES:-3}
 SHAPE=${SHAPE:-1x10}
 REPOS=${REPOS:-10}
@@ -66,6 +66,22 @@ history() {
 # tip DEV PUSH: the last commit of the push's batch.
 tip() { sed -n "$((1 + $2 * COMMITS))p" "$WORK/dev$1.commits"; }
 
+# within SECONDS COMMAND...: run COMMAND in a process group of its own; past SECONDS, kill the whole group and exit 142
+# (SIGALRM's code). Killing only the command is not enough: git push leaves git-remote-http, which keeps the output
+# open, and $(...) waits for it forever.
+within() {
+  perl -e '
+    my $seconds = shift;
+    my $pid = fork // die "fork: $!";
+    if (!$pid) { setpgrp(0, 0); exec @ARGV or exit 127 }
+    setpgrp($pid, $pid);
+    $SIG{ALRM} = sub { kill "KILL", -$pid; waitpid $pid, 0; exit 142 };
+    alarm $seconds;
+    waitpid $pid, 0;
+    exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
+  ' "$@"
+}
+
 # failure EXIT OUTPUT: why a push failed, or nothing.
 failure() {
   if [ "$1" = 0 ]; then echo
@@ -83,7 +99,7 @@ developer() {
   while [ ! -e "$WORK/go" ]; do sleep 0.05; done
   for push in $(seq 1 "$PUSHES"); do
     start=$EPOCHREALTIME
-    out=$(perl -e 'alarm shift; exec @ARGV' "$PUSH_TIMEOUT" git -C "$WORK/dev$dev" push \
+    out=$(within "$PUSH_TIMEOUT" git -C "$WORK/dev$dev" push \
       "$(url "$scenario" "$users" $((dev % REPOS)))" "$(tip "$dev" "$push"):refs/heads/feature/dev$dev" 2>&1); code=$?
     secs=$(awk "BEGIN { printf \"%.3f\", $EPOCHREALTIME - $start }")
     reported=$(grep -c 'git-commit-sentinel-bitbucket' <<<"$out")

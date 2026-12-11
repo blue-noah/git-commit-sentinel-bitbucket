@@ -32,3 +32,4 @@ no decision.
 | [0021](0021-files-hook-time-limit.md) | Files hook: a time limit per push (amends 0012) |
 | [0022](0022-web-editor-commits-are-checked.md) | Commits made in the web editor are checked (amends 0006) |
 | [0023](0023-files-hook-each-content-read-once.md) | Files hook: each content read once per push, changes listed without comments (amends 0018) |
+| [0024](0024-concurrent-pushes-up-to-150-in-ci.md) | Concurrent pushes: up to 150 developers in CI (amends 0019) |

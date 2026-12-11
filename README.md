@@ -206,7 +206,7 @@ remote: git-commit-sentinel-bitbucket:   error: [binary] lib/tool.bin is a binar
 The files hook adds a few milliseconds per added file to a push (about 6 ms on a laptop, 30 s at the default limit
 of 5,000 files); the commit messages hook adds nothing measurable. CI measures it on every commit to main: see the
 [performance page](https://blue-noah.github.io/git-commit-sentinel-bitbucket/performance.html), and `e2e/perf.sh` to
-measure it on your own server. With many developers pushing at once (up to 500), see the
+measure it on your own server. With many developers pushing at once (up to 150 in CI), see the
 [concurrent pushes page](https://blue-noah.github.io/git-commit-sentinel-bitbucket/concurrency.html) and `e2e/load.sh`.
 
 The built-in patterns are listed in [ADR 0013](docs/adr/0013-files-hook-configuration.md),
@@ -260,7 +260,7 @@ Put their usernames in `bypassUsers`. Pushes made with an HTTP access token come
 
 **How much does it slow a push down?**
 The commit messages hook, nothing measurable. The files hook, a few milliseconds per added file. Measured on every
-commit to main, for one push and for up to 500 developers pushing at once:
+commit to main, for one push and for up to 150 developers pushing at once:
 [one push](https://blue-noah.github.io/git-commit-sentinel-bitbucket/performance.html),
 [concurrent pushes](https://blue-noah.github.io/git-commit-sentinel-bitbucket/concurrency.html).
 
