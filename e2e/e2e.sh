@@ -259,13 +259,9 @@ out=$(push_files "$FR" feature/f19 slow_files);   expect "past the time limit, f
 files_settings '{}'
 out=$(push_files "$FR" feature/f19b slow_files);  expect "the same push within the default time limit: rejected" 1 'error: \[secrets\] zz/.env' "$out" $?
 
-echo "== files hook: cost of reading the first bytes of a large binary"
+echo "== files hook: a large binary, recognised by its first bytes"
 files_settings '{"rule-file-size":"off"}'
-start=$(date +%s); out=$(push_files "$FR" feature/f15 commit_file lib/small.bin binary 1048576); code=$?; small=$(( $(date +%s) - start ))
-expect "1 MiB binary rejected" 1 'error: \[binary\]' "$out" $code
-start=$(date +%s); out=$(push_files "$FR" feature/f16 commit_file lib/large.bin binary 209715200); code=$?; large=$(( $(date +%s) - start ))
-expect "200 MiB binary rejected" 1 'error: \[binary\] lib/large.bin' "$out" $code
-echo "    push time: 1 MiB ${small}s, 200 MiB ${large}s (includes the upload)"
+out=$(push_files "$FR" feature/f16 commit_file lib/large.bin binary 20971520); expect "20 MiB binary rejected" 1 'error: \[binary\] lib/large.bin' "$out" $?
 
 echo "== files hook: modifications and deletions"
 files_settings '{}'

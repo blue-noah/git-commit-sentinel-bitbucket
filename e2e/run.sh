@@ -32,11 +32,11 @@ trap finish EXIT
 
 echo "== starting Bitbucket $BITBUCKET_VERSION"
 podman kube play --configmap e2e/timebomb-license.yaml "$POD" >/dev/null
-for _ in $(seq 1 120); do
+for _ in $(seq 1 600); do   # up to 10 minutes, checked every second
     status=$(curl -s "$BB_URL/status" || true)
     [[ $status == *RUNNING* ]] && break
     if [[ $status == *ERROR* ]]; then podman logs --tail 50 git-commit-sentinel-bitbucket-e2e-bitbucket; exit 1; fi
-    sleep 5
+    sleep 1
 done
 [[ $status == *RUNNING* ]] || { echo "Bitbucket did not start: $status" >&2; exit 1; }
 echo "git on the server: $(podman exec git-commit-sentinel-bitbucket-e2e-bitbucket git --version)"
@@ -45,9 +45,9 @@ echo "== installing $JAR"
 token=$(curl -s -u admin:admin -D - -o /dev/null "$BB_URL/rest/plugins/1.0/?os_authType=basic" \
     | awk 'tolower($1) == "upm-token:" { print $2 }' | tr -d '\r')
 curl -s -u admin:admin -o /dev/null -F "plugin=@$JAR" "$BB_URL/rest/plugins/1.0/?token=$token"
-for _ in $(seq 1 60); do
+for _ in $(seq 1 240); do   # up to 2 minutes, checked every half second
     curl -s -u admin:admin "$BB_URL/rest/plugins/1.0/$PLUGIN_KEY-key" | grep -q '"enabled":true' && break
-    sleep 2
+    sleep 0.5
 done
 curl -s -u admin:admin "$BB_URL/rest/plugins/1.0/$PLUGIN_KEY-key" | grep -q '"enabled":true' \
     || { echo "plugin not enabled" >&2; exit 1; }
