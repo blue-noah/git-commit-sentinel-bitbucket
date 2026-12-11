@@ -99,6 +99,11 @@
   table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; }
+  ul { margin: 0 0 12px; padding-left: 20px; }
+  li { margin: 0 0 6px; }
+  details { border-bottom: 1px solid var(--border); padding: 10px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 8px 0 0; }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
   footer {
@@ -120,6 +125,25 @@
     <strong>Git Commit Sentinel for Bitbucket: files</strong> for files.</p>
   <p>The commit messages hook is the server-side twin of <a href="https://blue-noah.github.io/git-commit-sentinel/">git-commit-sentinel</a>:
     same rules, same names, same defaults. The client hook gives feedback at commit time; this plugin enforces on push.</p>
+
+  <h2>Is it for you?</h2>
+  <p>It fits if you run Bitbucket Data Center 9.4 and want to:</p>
+  <ul>
+    <li><strong>Enforce Conventional Commits on the server</strong>, for everyone, so that changelogs and version bumps
+      generated from commit messages can rely on them.</li>
+    <li><strong>Keep secrets out of the history</strong>: private keys, keystores, <code>.env</code> files, credentials,
+      Terraform state, rejected before they reach the repository. Bitbucket's own secret scanning finds them after the
+      push, but does not block it.</li>
+    <li><strong>Keep repositories small and clean</strong>: no build output, <code>node_modules/</code>, jars, dumps,
+      oversized files, binaries that are not images, <code>.DS_Store</code>.</li>
+    <li><strong>Roll it out across many repositories</strong>: once per project, overridden per repository, warnings
+      first and errors later, from the UI or REST.</li>
+    <li><strong>Leave CI and release bots alone</strong>, and <strong>never block files already in a repository</strong>:
+      only what a push adds can be an error.</li>
+  </ul>
+  <p>It does not fit if you need Bitbucket Cloud or a version before 9.4, checks on commits made in the Bitbucket UI
+    (web edits, pull request merges), secrets found inside any file (files are recognised by path, size and first
+    bytes), or another commit convention, such as a required Jira issue key.</p>
 
   <h2>Install</h2>
   <p>Download <code>git-commit-sentinel-bitbucket-dc-9-&lt;version&gt;.jar</code> from the
@@ -207,6 +231,44 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
     <pre><code id="bot">curl -s -u admin "$BB/rest/access-tokens/latest/projects/PAY" | jq -r '.values[].user.name'</code></pre>
     <button class="copy-btn" data-target="bot" type="button">Copy</button>
   </div>
+
+  <h2>FAQ</h2>
+  <details>
+    <summary>Are commits already in the repository checked?</summary>
+    <p>No. Only commits new to the repository, pushed to a checked branch: enabling the hook never blocks work already pushed.</p>
+  </details>
+  <details>
+    <summary>A push was rejected: how does the developer fix it?</summary>
+    <p>Rewrite the offending commits (<code>git commit --amend</code>, or <code>git rebase -i</code>) and push again; a branch already pushed needs <code>git push --force-with-lease</code>. Deleting the file in a new commit is not enough: it would stay in the history.</p>
+  </details>
+  <details>
+    <summary>Which branches are checked?</summary>
+    <p><code>feature/.+</code> by default. <code>branchPattern</code> is a Java regex on the whole branch name: <code>(feature|bugfix|hotfix)/.+</code> for several prefixes, <code>.+</code> for every branch.</p>
+  </details>
+  <details>
+    <summary>A legitimate file is rejected: what do I do?</summary>
+    <p>Add it to <code>allowedPatterns</code> (gitignore-style globs) on the project or the repository: it is exempt from every rule but <code>file-size</code>. Or set that rule to <code>warn</code> or <code>off</code> where it does not apply.</p>
+  </details>
+  <details>
+    <summary>How much does it slow a push down?</summary>
+    <p>The commit messages hook, nothing measurable; the files hook, a few milliseconds per added file. Measured on every commit to main: <a href="performance.html">one push</a>, <a href="concurrency.html">up to 500 developers at once</a>.</p>
+  </details>
+  <details>
+    <summary>What happens if the hook fails, or a push is too large to check?</summary>
+    <p>The push is accepted with a warning and the error is logged (<code>onFailure: open</code>, the default); with <code>closed</code> it is rejected. Past <code>maxCommits</code> (500) or <code>maxFiles</code> (5,000) the same; errors found before still reject.</p>
+  </details>
+  <details>
+    <summary>Does it read file contents, or send anything anywhere?</summary>
+    <p>Only the size and the first 8000 bytes of added files, never a whole file. It stores nothing and makes no network call: Bitbucket's own APIs only, no third-party library.</p>
+  </details>
+  <details>
+    <summary>Does it work on a Data Center cluster?</summary>
+    <p>It is declared Data Center compatible, and its settings are Bitbucket's own hook settings, the same on every node. Its end-to-end tests run on a single node.</p>
+  </details>
+  <details>
+    <summary>How do I turn it off quickly?</summary>
+    <p>Disable the hook on the project or the repository, or disable the app in <em>Administration → Manage apps</em>. Nothing else changes in the repositories.</p>
+  </details>
 
   <footer>
     <a href="https://github.com/blue-noah/git-commit-sentinel-bitbucket">Source, full documentation &amp; design decisions on GitHub</a>
