@@ -28,6 +28,7 @@ file to read its first bytes, one more for the size of a file of 8000 bytes or m
 
 ## Consequences
 
-- A push with repeated contents reads each one once; one with only distinct contents, like those of `e2e/perf.sh`,
-  reads as many as before.
+- A push with repeated contents reads each one once; one with only distinct contents reads as many as before.
+  `e2e/perf.sh` measures both ends: its shapes with distinct contents, and those with an "s" (`200x10s`) where every
+  file has the same content.
 - The single git process per push (`git cat-file --batch`) stays out: a new dependency and a larger change, for later.
