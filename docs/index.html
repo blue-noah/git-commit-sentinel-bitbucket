@@ -106,6 +106,7 @@
   details p { margin: 8px 0 0; }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
+  .perf-source { color: var(--muted); font-size: .85rem; }
   footer {
     margin-top: 56px;
     padding-top: 16px;
@@ -234,9 +235,12 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
     <code>maxFileSize</code>, <code>maxCommits</code>, <code>maxFiles</code>, <code>maxSeconds</code>, <code>bypassUsers</code>,
     <code>onFailure</code>.</p>
 
+  <h2>Performance</h2>
   <p>The files hook adds a few milliseconds per added file to a push; the commit messages hook, nothing measurable.
-    CI measures it on every commit to main: see the <a href="performance.html">performance page</a>, and
+    CI measures it on every commit to main, on a real Bitbucket: see the <a href="performance.html">performance page</a>, and
     <a href="concurrency.html">concurrent pushes</a> for up to 500 developers pushing at once.</p>
+  <ul id="perf-numbers" hidden></ul>
+  <p id="perf-source" class="perf-source" hidden></p>
 
   <h2>Exempt CI pushes</h2>
   <p>A push made with a project or repository HTTP access token comes from a bot user such as
@@ -301,7 +305,56 @@ remote: git-commit-sentinel-bitbucket:   error: [secrets] .env matches ".env"
     <a href="https://github.com/blue-noah/git-commit-sentinel-bitbucket">Source, full documentation &amp; design decisions on GitHub</a>
   </footer>
 </main>
+<script src="dashboard.js"></script>
 <script>
+  // The headline numbers of the latest runs on main (perf-data branch); without them, the paragraph above stays alone.
+  (function () {
+    var shapeSize = function (shape) {
+      var parts = shape.split("x");
+      return { commits: Number(parts[0]), files: parseInt(parts[1], 10), same: shape.endsWith("s") };
+    };
+    var added = function (r, hook) { return median(r[hook]) - median(r.none); };
+    var item = function (label, text) {
+      var li = document.createElement("li");
+      li.append(Object.assign(document.createElement("strong"), { textContent: label + ": " }), text);
+      $("perf-numbers").append(li);
+    };
+    Promise.all([loadRuns(dataUrl("history.jsonl")), loadRuns(dataUrl("load.jsonl"))]).then(function (both) {
+      var perf = both[0][both[0].length - 1], load = both[1][both[1].length - 1];
+      if (!perf) return;
+      var shapes = Object.keys(perf.results).filter(function (s) { return perf.results[s].files && perf.results[s].none; });
+      var biggest = function (same) {
+        return shapes.filter(function (s) { return shapeSize(s).same === same; })
+          .sort(function (a, b) { var x = shapeSize(a), y = shapeSize(b); return x.commits * x.files - y.commits * y.files; })
+          .pop();
+      };
+      var distinct = biggest(false), same = biggest(true);
+      if (distinct) {
+        var d = shapeSize(distinct), r = perf.results[distinct], n = d.commits * d.files;
+        item("Commit messages hook", "+" + sec(added(r, "messages")) + " on a push of " + count(d.commits, "commit"));
+        item("Files hook", "about " + (added(r, "files") / n * 1000).toFixed(1) + " ms per added file: +"
+          + sec(added(r, "files")) + " on " + count(n, "file") + " in " + count(d.commits, "commit"));
+      }
+      if (same) {
+        var s = shapeSize(same), q = perf.results[same];
+        item("Files hook, repeated contents", "+" + sec(added(q, "files")) + " on " + count(s.commits * s.files, "file")
+          + " that all have the same content: each content is read once per push");
+      }
+      if (load) {
+        var users = Object.keys(load.results).sort(function (a, b) { return a - b; }).pop(), l = load.results[users];
+        if (l.both && l.none) {
+          item(count(Number(users), "developer") + " pushing at once", "median push " + sec(l.both.p50)
+            + " with both hooks, " + sec(l.none.p50) + " without; " + l.both.failed.toLocaleString("en") + " of "
+            + count(l.both.pushes, "push").replace("pushs", "pushes") + " failed");
+        }
+      }
+      $("perf-numbers").hidden = false;
+      $("perf-source").textContent = "Latest runs on main, " + day(perf.date) + ", Bitbucket " + perf.bitbucket
+        + ", " + perf.cpu + "; medians of " + count(perf.rounds, "round") + ".";
+      $("perf-source").hidden = false;
+    }).catch(function () {});
+  })();
+
   document.querySelectorAll(".copy-btn").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var el = document.getElementById(btn.dataset.target);
