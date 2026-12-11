@@ -120,7 +120,8 @@ function rulesChart(run) {
   const shape = Object.keys(run.results).find(s => run.results[s]['files-paths']);
   if (!shape) return $('rules').closest('section').remove();
   $('rules-note').textContent = `The files hook on the push of ${shapeName(shape)}, with only some of its rules on: `
-    + 'the size and the first bytes of each file are each one read in Bitbucket. Latest run.';
+    + 'the size and the first bytes of a file are each one read in Bitbucket; with all rules on, a file shorter than '
+    + '8,000 bytes is read once, its size being the count of its first bytes. Latest run.';
   const rules = RULES.filter(([s]) => run.results[shape][s]);
   chart('rules', {
     grid: { left: 8, right: 64, top: 8, bottom: 8, containLabel: true },

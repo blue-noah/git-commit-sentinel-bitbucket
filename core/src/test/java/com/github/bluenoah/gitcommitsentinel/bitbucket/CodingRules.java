@@ -52,6 +52,7 @@ public final class CodingRules {
                                     "CappedReport",
                                     "PushedCommitsListener",
                                     "PushedFilesListener",
+                                    "PushedFileContent",
                                     "FirstBytes",
                                     "ChangesStream")
                             .contains(owner.getSimpleName())))

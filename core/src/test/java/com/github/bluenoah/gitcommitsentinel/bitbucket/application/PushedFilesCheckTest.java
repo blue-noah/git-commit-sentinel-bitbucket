@@ -112,7 +112,7 @@ class PushedFilesCheckTest {
 
         // then
         then(verdict.rejectsThePush()).isTrue();
-        then(repositoryFiles.reads()).containsExactly("changes c1", "size c1:tool.bin", "first 8000 bytes c1:tool.bin");
+        then(repositoryFiles.reads()).containsExactly("changes c1", "first 8000 bytes c1:tool.bin");
     }
 
     @Test
@@ -197,8 +197,7 @@ class PushedFilesCheckTest {
         // then
         then(List.of(first, second, afterTheLimit)).containsExactly(true, false, false);
         then(verdict).isEqualTo(new PushedFilesVerdict(2, true));
-        then(repositoryFiles.reads())
-                .containsExactly("changes c1", "size c1:a.txt", "first 8000 bytes c1:a.txt", "changes c2");
+        then(repositoryFiles.reads()).containsExactly("changes c1", "first 8000 bytes c1:a.txt", "changes c2");
     }
 
     @Test
