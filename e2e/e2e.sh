@@ -142,6 +142,37 @@ files_settings '{"maxCommits":"1"}'
 out=$(push_files "$FR" feature/f13 two_commits);            expect "past the limit, failing open: accepted with a warning" 0 'warning: files were not all checked' "$out" $?
 files_settings '{"maxCommits":"1","onFailure":"closed"}'
 out=$(push_files "$FR" feature/f14 two_commits);            expect "past the limit, failing closed: rejected" 1 'error: files were not all checked' "$out" $?
+two_files() { mkdir -p two; text > two/a.txt; text > two/b.txt; git add two; git commit -q -m "feat: two files"; }
+files_settings '{"maxFiles":"1"}'
+out=$(push_files "$FR" feature/f19 two_files);              expect "past the file limit, failing open: accepted with a warning" 0 'warning: files were not all checked' "$out" $?
+
+echo "== files hook: path variants"
+files_settings '{}'
+out=$(push_files "$FR" feature/f20 commit_file config/.ENV text);          expect "upper case name rejected" 1 'error: \[secrets\] config/.ENV' "$out" $?
+out=$(push_files "$FR" feature/f21 commit_file "my keys/id_rsa" text);     expect "path with a space rejected" 1 'error: \[secrets\] my keys/id_rsa' "$out" $?
+out=$(push_files "$FR" feature/f22 commit_file "chiavi è/id_rsa" text);    expect "non-ASCII path rejected" 1 'error: \[secrets\]' "$out" $?
+env_symlink() { ln -s config.txt .env; git add .env; git commit -q -m "feat: env link"; }
+out=$(push_files "$FR" feature/f23 env_symlink);            expect "symlink named .env rejected" 1 'error: \[secrets\] .env' "$out" $?
+bin_symlink() { commit_file lib/tool.dat text; ln -s ../lib/tool.bin lib/link; git add lib/link; git commit -q -m "feat: link"; }
+out=$(push_files "$FR" feature/f24 bin_symlink);            expect "symlink to a binary is not read as a binary" 0 "" "$out" $?
+out=$(push_files "$FR" feature/f25 commit_file empty.dat true);            expect "empty file accepted" 0 "" "$out" $?
+
+echo "== files hook: several branches in one push"
+multi_push() { # DIR FIRST_BRANCH SECOND_BRANCH: .env on the first, an ordinary file on the second, one push
+  git -C "$1" checkout -q -B "$2" origin/main; (cd "$1" && commit_file .env text)
+  git -C "$1" checkout -q -B "$3" origin/main; (cd "$1" && commit_file ok.txt text)
+  git -C "$1" push -f origin "$2:refs/heads/$2" "$3:refs/heads/$3" 2>&1
+}
+out=$(multi_push "$FR" feature/mb1 feature/mb2);  expect "a push of two branches with a secret on one is rejected" 1 'error: \[secrets\] .env' "$out" $?
+[ -z "$(git -C "$FR" ls-remote origin refs/heads/feature/mb2)" ] && ok "the other branch of the rejected push is not created" || ko "feature/mb2 created by a rejected push"
+out=$(multi_push "$FR" bugfix/mb3 feature/mb4);   expect "a secret on an unchecked branch of the same push is ignored" 0 "" "$out" $?
+
+echo "== files hook: repository override"
+api -X PUT "$BB/rest/api/1.0/projects/$P3/repos/files/settings/hooks/$FILES_HOOK/enabled" -d '{"rule-secrets":"warn"}' >/dev/null
+out=$(push_files "$FR" feature/f26 commit_file .env text);  expect "repo override lowers secrets to a warning" 0 'warning: \[secrets\]' "$out" $?
+out=$(push_files "$MR" feature/m5 commit_file other/.env text); expect "sibling repo keeps the project level" 1 'error: \[secrets\]' "$out" $?
+api -X DELETE "$BB/rest/api/1.0/projects/$P3/repos/files/settings/hooks/$FILES_HOOK" >/dev/null
+out=$(push_files "$FR" feature/f27 commit_file .env text);  expect "repo back to inheriting the project" 1 'error: \[secrets\]' "$out" $?
 
 echo "== files hook: a commit that changes more files than Bitbucket lists (page.max.changes)"
 many_files() { mkdir -p many; for i in $(seq 1 1500); do echo "$i" > "many/f$i.txt"; done; mkdir -p zz; echo x > zz/.env; git add -f many zz; git commit -q -m "feat: many files"; }
@@ -160,7 +191,7 @@ echo "    push time: 1 MiB ${small}s, 200 MiB ${large}s (includes the upload)"
 
 echo "== files hook: modifications and deletions"
 files_settings '{}'
-git -C "$MR" checkout -q main; (cd "$MR" && commit_file .env text && commit_file lib/old.bin binary); git -C "$MR" push -q origin HEAD:main 2>/dev/null; git -C "$MR" fetch -q origin
+git -C "$MR" checkout -q main; (cd "$MR" && commit_file .env text && commit_file lib/old.bin binary && commit_file notes.txt text); git -C "$MR" push -q origin HEAD:main 2>/dev/null; git -C "$MR" fetch -q origin
 edit_env()   { text >> .env; git commit -q -am "fix: edit env"; }
 edit_bin()   { binary > lib/old.bin; git commit -q -am "fix: edit bin"; }
 delete_env() { git rm -q .env; git commit -q -m "chore: remove env"; }
@@ -168,6 +199,12 @@ out=$(push_files "$MR" feature/m1 edit_env);   expect "editing a forbidden file 
 out=$(push_files "$MR" feature/m2 edit_bin);   expect "editing a binary only warns" 0 'warning: \[binary\]' "$out" $?
 out=$(push_files "$MR" feature/m3 delete_env); expect "deleting a forbidden file accepted silently" 0 "" "$out" $?
 grep -q 'git-commit-sentinel-bitbucket' <<<"$out" && ko "deletion was reported" || ok "deletion not reported"
+rename_to_env() { mkdir -p deploy; git mv notes.txt deploy/.env; git commit -q -m "chore: move notes"; }
+out=$(push_files "$MR" feature/m4 rename_to_env); expect "a file renamed to .env rejected" 1 'error: \[secrets\] deploy/.env' "$out" $?
+files_settings '{"modifiedFiles":"off"}'
+out=$(push_files "$MR" feature/m6 edit_env);   expect "modifiedFiles off: editing a forbidden file is silent" 0 "" "$out" $?
+grep -q 'git-commit-sentinel-bitbucket' <<<"$out" && ko "edit reported with modifiedFiles off" || ok "edit not reported with modifiedFiles off"
+files_settings '{}'
 
 echo "== files hook: the first commit of a new repository"
 RR=$WORK/root; git init -q "$RR"; git -C "$RR" config user.email t@example.com; git -C "$RR" config user.name Tester
