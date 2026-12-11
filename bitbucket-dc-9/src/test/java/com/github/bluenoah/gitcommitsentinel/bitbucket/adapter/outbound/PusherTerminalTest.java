@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.mock;
 
 import com.atlassian.bitbucket.hook.ScmHookDetails;
 import com.atlassian.bitbucket.hook.repository.RepositoryPushHookRequest;
+import com.atlassian.bitbucket.hook.repository.StandardRepositoryHookTrigger;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.FailureMode;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushLimits;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.PushedCommit;
@@ -202,6 +203,41 @@ class PusherTerminalTest {
 
         // then
         then(terminalOutput.toString()).contains("file checks skipped for Alice (bypass)");
+    }
+
+    @Test
+    void ofAWebEditKeepsItsLinesForTheRejectionAndWritesToNoTerminal() {
+        // given
+        var webEdit = pushWithTerminal(terminalOutput);
+        given(webEdit.getTrigger()).willReturn(StandardRepositoryHookTrigger.FILE_EDIT);
+        var sut = PusherTerminal.of(webEdit, CheckedSubject.COMMIT_MESSAGES);
+        sut.violations(commit("feature/x", "wip: stuff"), TYPE_ERROR);
+
+        // when
+        var details = sut.rejectionDetails("Push again.", "Save again.");
+
+        // then
+        then(details).isEqualTo("""
+                abc1234 on feature/x: "wip: stuff"
+                  error: [type] type "wip" is not in the allowed list
+                Save again.""");
+        then(terminalOutput.toString()).isEmpty();
+    }
+
+    @Test
+    void ofAGitPushTheRejectionPointsToTheLinesAlreadyPrinted() {
+        // given
+        var push = pushWithTerminal(terminalOutput);
+        given(push.getTrigger()).willReturn(StandardRepositoryHookTrigger.REPO_PUSH);
+        var sut = PusherTerminal.of(push, CheckedSubject.COMMIT_MESSAGES);
+        sut.violations(commit("feature/x", "wip: stuff"), TYPE_ERROR);
+
+        // when
+        var details = sut.rejectionDetails("Push again.", "Save again.");
+
+        // then
+        then(details).isEqualTo("Push again.");
+        then(terminalOutput.toString()).contains("error: [type]");
     }
 
     @Test

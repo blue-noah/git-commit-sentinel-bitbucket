@@ -174,13 +174,36 @@ class FilesHookTest {
     }
 
     @Test
-    void otherTriggersAreIgnored() {
+    void aFileAddedInTheWebEditorIsCheckedAndItsRejectionShowsTheFindings() {
         // given
-        var fileEdit = push("feature/x");
-        given(fileEdit.getTrigger()).willReturn(StandardRepositoryHookTrigger.FILE_EDIT);
+        givenEveryCommitAdds(".env");
+        var webEdit = push("feature/x");
+        given(webEdit.getTrigger()).willReturn(StandardRepositoryHookTrigger.FILE_EDIT);
 
         // when
-        var result = sut.preUpdate(context, fileEdit);
+        var result = sut.preUpdate(context, webEdit);
+        var callback = registeredCallback();
+        callback.onCommitAdded(commit("refs/heads/feature/x", "feat: x", 1));
+        var verdict = callback.getResult();
+
+        // then
+        then(result).matches(RepositoryHookResult::isAccepted, "accepted");
+        then(verdict).matches(RepositoryHookResult::isRejected, "rejected");
+        then(verdict.getVetoes().get(0).getDetailedMessage())
+                .contains("error: [secrets] .env matches \".env\"")
+                .contains("artifact repository")
+                .doesNotContain("see above");
+        then(terminalOutput.toString()).isEmpty();
+    }
+
+    @Test
+    void pullRequestMergesAreNotChecked() {
+        // given
+        var merge = push("feature/x");
+        given(merge.getTrigger()).willReturn(StandardRepositoryHookTrigger.PULL_REQUEST_MERGE);
+
+        // when
+        var result = sut.preUpdate(context, merge);
 
         // then
         then(result).matches(RepositoryHookResult::isAccepted, "accepted");

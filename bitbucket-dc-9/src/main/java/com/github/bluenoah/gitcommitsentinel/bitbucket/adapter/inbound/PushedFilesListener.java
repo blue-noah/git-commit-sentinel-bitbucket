@@ -64,9 +64,13 @@ final class PushedFilesListener implements PreRepositoryHookCommitCallback {
             return afterTheLimits;
         }
         return RepositoryHookResult.rejected(
-                "Files that must not reach the repository", """
-                %s commit(s) on checked branches add files that are not allowed (see above). Remove them from the \
-                history, not just from the last commit: for example squash the commit that deletes a file into the \
-                one that adds it (git rebase -i), then push again. Large and binary files belong in Git LFS.""".formatted(verdict.commitsWithErrors()));
+                "Files that must not reach the repository",
+                pusherTerminal.rejectionDetails("""
+                        %s commit(s) on checked branches add files that are not allowed (see above). Remove them from \
+                        the history, not just from the last commit: for example squash the commit that deletes a file \
+                        into the one that adds it (git rebase -i), then push again. Large and binary files belong in \
+                        Git LFS.""".formatted(verdict.commitsWithErrors()), """
+                        The file was not saved. Secrets belong in a secrets manager, packages and images in an \
+                        artifact repository, large files in Git LFS."""));
     }
 }

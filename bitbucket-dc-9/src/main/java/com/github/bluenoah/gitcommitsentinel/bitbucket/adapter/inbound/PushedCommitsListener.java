@@ -62,8 +62,11 @@ final class PushedCommitsListener implements PreRepositoryHookCommitCallback {
             return RepositoryHookResult.accepted();
         }
         return RepositoryHookResult.rejected(
-                "Commit messages are not Conventional Commits", """
-                %s commit(s) on feature branches have errors (see above). \
-                Reword them (git commit --amend, or git rebase -i) and push again.""".formatted(verdict.commitsWithErrors()));
+                "Commit messages are not Conventional Commits",
+                pusherTerminal.rejectionDetails("""
+                        %s commit(s) on feature branches have errors (see above). \
+                        Reword them (git commit --amend, or git rebase -i) and push again.""".formatted(verdict.commitsWithErrors()), """
+                        Write the commit message as <type>(<scope>): <description>, for example "fix: wrong total", \
+                        and commit again."""));
     }
 }
