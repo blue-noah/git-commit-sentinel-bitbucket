@@ -25,3 +25,4 @@ no decision.
 | [0014](0014-content-checks-layered-by-cost.md) | Content checks, layered by cost |
 | [0015](0015-files-hook-binary-files-other-than-images.md) | Files hook: binary files other than images |
 | [0016](0016-files-hook-os-files-rule.md) | Files hook: operating system files are an error (amends 0013) |
+| [0017](0017-push-timings-on-every-ci-run.md) | Push timings on every CI run |

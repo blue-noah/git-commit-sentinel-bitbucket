@@ -75,3 +75,79 @@ jobs:
         run: e2e/run.sh
         env:
           BITBUCKET_VERSION: ${{ matrix.bitbucket }}
+
+  perf:
+    # Push timings on a real Bitbucket (e2e/perf.sh), on every run; the CSV and its summary are the artifact "perf".
+    # Fewer and smaller pushes than a full local run, to keep the pipeline short. After test, like e2e (Maven cache).
+    needs: test
+    runs-on: ubuntu-24.04
+    env:
+      BITBUCKET_VERSION: "9.4.13"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build the plugin
+        run: mvn -B package -DskipTests
+
+      - name: Push timings on Bitbucket ${{ env.BITBUCKET_VERSION }}
+        run: e2e/run.sh e2e/perf.sh
+        env:
+          RUNS: "3"
+          SHAPES: "1x1 20x50 200x10"
+          BREAKDOWN_SHAPE: "200x10"
+          PERF_OUT: perf/perf.csv
+
+      - name: Summarize
+        run: python3 -I e2e/perf-summary.py perf/perf.csv > perf/summary.jsonl
+
+      - name: Upload the timings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf
+          path: perf/
+          if-no-files-found: error
+
+  perf-history:
+    # On main only, append the run's summary to history.jsonl on the perf-data branch, which docs/performance.html
+    # charts. Every try starts again from the branch as it is, so concurrent runs cannot conflict.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: perf
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # push to perf-data
+    steps:
+      - name: Download the timings
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: perf
+          path: perf
+
+      - name: Append to the history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            rm -rf data && git init -q data
+            git -C data remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+            if git -C data fetch -q --depth 1 origin perf-data; then
+              git -C data checkout -q -B perf-data FETCH_HEAD
+            else
+              git -C data checkout -q --orphan perf-data
+            fi
+            cat perf/summary.jsonl >> data/history.jsonl
+            git -C data add history.jsonl
+            git -C data commit -q -m "chore(perf): record the timings of ${GITHUB_SHA::7}, run $GITHUB_RUN_ID"
+            git -C data push -q origin perf-data && exit 0
+            sleep $((attempt * 10))
+          done
+          exit 1
