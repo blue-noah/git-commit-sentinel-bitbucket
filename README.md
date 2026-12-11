@@ -35,31 +35,49 @@ client hook gives feedback at commit time; this plugin enforces on push.
 
 ## Is it for you?
 
-It fits if you run **Bitbucket Data Center 9.4** and want to:
+Developers send their work to Bitbucket with `git push`. This plugin looks at each push before Bitbucket accepts it,
+and turns away the ones that break your team's rules, with a message that says what to fix.
 
-- **Enforce Conventional Commits on the server**, for everyone, so that changelogs and version bumps generated from
-  commit messages (semantic-release, release-please, commitizen) can rely on them, even for developers who never
-  installed a client hook.
-- **Keep secrets out of the history**: private keys, keystores, `.env` files, cloud and package-registry credentials,
-  Terraform state. They are rejected before they reach the repository; Bitbucket's own secret scanning finds secrets
-  after the push, but does not block it.
-- **Keep repositories small and clean**: no build output, `node_modules/`, jars, heap or database dumps, oversized
-  files, binaries that are not images, or `.DS_Store`.
-- **Roll it out across many repositories**: enable it once per project, override it per repository, start with
-  warnings and turn them into errors, all from the UI or a provisioning pipeline (REST).
-- **Leave CI and release bots alone**: their pushes are never checked (`bypassUsers`).
-- **Protect existing repositories without breaking them**: only what a push adds can be an error; files already in
-  the repository are at most a warning when edited.
+It fits if you run **Bitbucket Data Center 9.4** and want:
+
+- **Commit messages everyone can read, and tools can use.** Each change carries a short message. The plugin makes
+  sure it follows [Conventional Commits](https://www.conventionalcommits.org/) (`feat: add login`,
+  `fix: wrong total`), so that tools such as semantic-release, release-please or commitizen can write the release
+  notes and pick the next version number. It works on the server: nobody has to install anything on their computer.
+- **No passwords or keys in the code.** Private keys, `.env` files, cloud and package-registry credentials, Terraform
+  state: the push is refused before they reach Bitbucket. Once a secret is in git it stays in the history, and it has
+  to be changed everywhere it is used. Bitbucket's own secret scanning finds secrets only after the push.
+- **Build results out of the repository.** What a build makes (compiled classes, `target/`, `node_modules/`,
+  executables, native libraries) is made again from the source by every build. Committed, it only weighs the
+  repository down and goes out of date.
+- **Packages and images in the artifact repository, not in git.** Jars, wars, Python wheels, NuGet, npm and Ruby
+  packages, zip and tar archives, rpm and deb packages, installers, ISO and virtual machine disks, saved container
+  images: they belong in Artifactory, Nexus or a container registry, which keep each version, its checksum and who
+  may download it. Git keeps every version of every file forever, so each one committed makes every clone slower.
+- **No big or binary files by mistake.** Heap and database dumps, files above a size limit (10 MiB by default),
+  binary files that are not images (a Go program built for Linux, a local SQLite database), and the `.DS_Store` files
+  that macOS leaves in every folder.
+- **A gradual rollout across many repositories.** Turn it on once for a whole project and adjust it per repository.
+  Start with warnings only, and make them errors later. All of it from the Bitbucket screens, or by script (REST).
+- **Automation left alone.** Pushes from CI and release accounts are never checked (`bypassUsers`).
+- **Existing work never blocked.** Only what a push adds can be refused; a file already in the repository is at most
+  a warning when someone edits it.
 
 It does not fit if you need:
 
 - **Bitbucket Cloud**, or Bitbucket Server or Data Center before 9.4.
-- **Checks on commits made in the Bitbucket UI**: web edits and pull request merges are not checked
-  ([ADR 0006](docs/adr/0006-scope-push-only-skip-merges.md)).
-- **Secrets found inside any file**: files are recognised by their path, size and first 8000 bytes, never by scanning
-  their whole content ([ADR 0014](docs/adr/0014-content-checks-layered-by-cost.md)).
-- **Other commit message conventions**, such as a required Jira issue key: the commit messages hook checks
+- **Checks on changes made in the Bitbucket web interface, today.** A file edited or created in the browser, and its
+  commit message, is not checked yet, by either hook. Support is planned for the next version.
+- **Secrets found inside any file.** A file is recognised by its name, its size and its first 8,000 bytes; the plugin
+  never reads whole files looking for passwords
+  ([ADR 0014](docs/adr/0014-content-checks-layered-by-cost.md)).
+- **Another commit message convention**, such as a required Jira issue key: the commit messages hook checks
   Conventional Commits only.
+
+Merges are never checked, by design. Merging a pull request, or merging `main` into a branch to keep it up to date,
+brings in commits that were already checked when they were pushed to their own branch; the merge commit itself has a
+message that Bitbucket or git writes, not the developer
+([ADR 0006](docs/adr/0006-scope-push-only-skip-merges.md)).
 
 ## What it does
 
@@ -172,7 +190,8 @@ remote: git-commit-sentinel-bitbucket:   error: [binary] lib/tool.bin is a binar
 |---|---|---|
 | `secrets` | private keys, keystores, `.env`, `.env.local`, `.env.*.local`, credential files, Terraform state | error |
 | `dumps` | heap, core and database dumps | error |
-| `build-output` | `target/`, `node_modules/`, `__pycache__/`, compiled files, jars | error |
+| `build-output` | `target/`, `node_modules/`, `__pycache__/`, compiled files, executables, native libraries | error |
+| `artifacts` | packages, archives and disk images that belong in an artifact repository: jars, wars, wheels, NuGet, npm and Ruby packages, zip, tar and 7z archives, rpm, deb and other installers, ISO and virtual machine disks | error |
 | `os-files` | `.DS_Store`, `Thumbs.db`, `desktop.ini` | error |
 | `local-files` | IDE and editor files, logs, backups, merge leftovers | warn |
 | `custom` | the forbidden patterns you set | error |
@@ -185,8 +204,8 @@ of 5,000 files); the commit messages hook adds nothing measurable. CI measures i
 measure it on your own server. With many developers pushing at once (up to 500), see the
 [concurrent pushes page](https://blue-noah.github.io/git-commit-sentinel-bitbucket/concurrency.html) and `e2e/load.sh`.
 
-The built-in patterns are listed in [ADR 0013](docs/adr/0013-files-hook-configuration.md) and
-[ADR 0016](docs/adr/0016-files-hook-os-files-rule.md).
+The built-in patterns are listed in [ADR 0013](docs/adr/0013-files-hook-configuration.md),
+[ADR 0016](docs/adr/0016-files-hook-os-files-rule.md) and [ADR 0020](docs/adr/0020-files-hook-artifacts-rule.md).
 Patterns are gitignore-style globs, case-insensitive: a name without `/` matches at any depth,
 a trailing `/` matches a directory at any depth, any other `/` anchors the pattern at the root,
 `**/` matches any depth. `*.pub` and the Gradle and Maven wrapper jars are always allowed.
@@ -220,6 +239,10 @@ it would stay in the history.
 **Which branches are checked?**
 `feature/.+` by default. `branchPattern` is a Java regex on the whole branch name: `(feature|bugfix|hotfix)/.+` for
 several prefixes, `.+` for every branch. Tags, merge commits and branch deletions are never checked.
+
+**The build needs a jar, a zip or another package: how do I commit it?**
+Publish it to the artifact repository (Artifactory, Nexus, a registry) and let the build download it: that is what the
+`artifacts` rule asks for. If it must stay in git, add it to `allowedPatterns`, or set `rule-artifacts` to `warn`.
 
 **A legitimate file is rejected (a test keystore, a vendored jar): what do I do?**
 Add it to `allowedPatterns` (gitignore-style globs, one per line) on the project or the repository: it is exempt from

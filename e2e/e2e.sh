@@ -7,7 +7,8 @@ AUTH=admin:admin
 PLUGIN=com.github.bluenoah.git-commit-sentinel-bitbucket
 HOOK=$PLUGIN:git-commit-sentinel-bitbucket-hook
 FILES_HOOK=$PLUGIN:git-commit-sentinel-bitbucket-files-hook
-WORK=$(mktemp -d)
+WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT   # clones and generated files never outlive the run
+FIXTURES=$(cd "$(dirname "$0")" && pwd)/fixtures.py
 PASS=0; FAIL=0
 RUN=$(date +%H%M%S); P=T$RUN; P2=U$RUN; P3=V$RUN   # fresh projects every run
 
@@ -128,6 +129,75 @@ out=$(push_files "$FR" feature/f5 commit_file lib/tool.bin binary); expect "bina
 out=$(push_files "$FR" feature/f6 commit_file img/logo.png png);  expect "real image accepted" 0 "" "$out" $?
 out=$(push_files "$FR" feature/f7 commit_file img/fake.png zipfile); expect "zip renamed to .png rejected" 1 'error: \[binary\]' "$out" $?
 out=$(push_files "$FR" bugfix/f8 commit_file .env text);    expect "files: non-feature branch ignored" 0 "" "$out" $?
+
+echo "== files hook: what a developer builds, downloads or produces (e2e/fixtures.py), all in one push"
+# PATH KIND RULE: a file made by e2e/fixtures.py the way its tool writes it, and the rule that must reject it.
+ARTIFACTS='
+build/classes/com/example/App.class      class           build-output
+libs/app-1.0.jar                         jar             artifacts
+deploy/app.war                           war             artifacts
+deploy/app.ear                           ear             artifacts
+android/libs/ui-release.aar              aar             artifacts
+android/app-release.apk                  apk             artifacts
+ios/App.ipa                              ipa             artifacts
+dist/app-1.0-py3-none-any.whl            wheel           artifacts
+dist/app-1.0-py3.12.egg                  egg             artifacts
+nuget/App.1.0.0.nupkg                    nupkg           artifacts
+vendor/cache/rake-13.2.1.gem             gem             artifacts
+app-1.0.0.tgz                            npm-package     artifacts
+release-1.0.zip                          zip             artifacts
+backup/db-2026-12-11.tar                 tar             artifacts
+backup/db-2026-12-11.tar.gz              tar-gz          artifacts
+backup/db-2026-12-11.tar.bz2             tar-bz2         artifacts
+backup/db-2026-12-11.tar.xz              tar-xz          artifacts
+backup/db-2026-12-11.tar.zst             zstd            artifacts
+assets/fonts.7z                          7z              artifacts
+assets/fonts.rar                         rar             artifacts
+images/app-1.0.tar                       docker-image    artifacts
+dist/app-1.0-1.x86_64.rpm                rpm             artifacts
+dist/app_1.0_amd64.deb                   deb             artifacts
+dist/App-1.0.msi                         msi             artifacts
+dist/App-1.0.dmg                         dmg             artifacts
+dist/app_1.0_amd64.snap                  snap            artifacts
+dist/App-x86_64.AppImage                 appimage        artifacts
+vm/ubuntu-24.04-server.iso               iso             artifacts
+vm/raspios.img                           disk-image      artifacts
+vm/disk1.vmdk                            vmdk            artifacts
+vm/disk1.vdi                             vdi             artifacts
+vm/disk1.vhd                             vhd             artifacts
+vm/disk1.vhdx                            vhdx            artifacts
+vm/disk1.qcow2                           qcow2           artifacts
+vm/appliance.ova                         ova             artifacts
+cmd/server/server                        go-binary       binary
+bin/server-darwin-arm64                  macho           binary
+bin/a.out                                elf             binary
+bin/server.exe                           pe              build-output
+bin/native.dll                           pe              build-output
+bin/server.pdb                           pdb             build-output
+build/main.o                             object          build-output
+build/main.obj                           coff-object     build-output
+build/libapp.a                           static-library  build-output
+build/libapp.so                          shared-library  build-output
+web/app.wasm                             wasm            build-output
+app/__pycache__/main.cpython-312.pyc     pyc             build-output
+app/main.pyc                             pyc             build-output
+data/app.sqlite                          sqlite          binary
+java_pid4242.hprof                       hprof           dumps
+'
+all_artifacts() {
+  while read -r path kind _; do
+    [ -n "$path" ] || continue
+    mkdir -p "$(dirname "$path")"; python3 -I "$FIXTURES" "$kind" > "$path" && git add -f "$path" || exit 1
+  done <<<"$ARTIFACTS"
+  git commit -q -m "feat: add build results" -m "e2e $RANDOM$RANDOM"
+}
+out=$(push_files "$FR" feature/f30 all_artifacts); code=$?
+[ "$code" != 0 ] && ok "push of build results rejected" || ko "push of build results accepted"
+while read -r path kind rule; do
+  [ -n "$path" ] || continue
+  grep -qF "error: [$rule] $path " <<<"$out" && ok "$kind ($path) rejected by $rule" \
+    || { ko "$kind ($path) not rejected by $rule"; grep -F "$path" <<<"$out"; }
+done <<<"$ARTIFACTS"
 
 echo "== files hook: settings"
 files_settings '{"maxFileSize":"1"}'

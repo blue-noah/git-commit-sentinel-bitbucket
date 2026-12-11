@@ -19,7 +19,7 @@ RUNS=${RUNS:-5}
 SHAPES=${SHAPES:-1x1 5x20 20x50 5x1000 50x100 500x10}
 BREAKDOWN_SHAPE=${BREAKDOWN_SHAPE:-500x10}
 OUT=${PERF_OUT:-bitbucket-dc-9/target/perf.csv}
-WORK=$(mktemp -d)
+WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT   # clones and generated files never outlive the run
 ID=$(date +%H%M%S)
 
 api() { curl -s -u $AUTH -H 'Content-Type: application/json' "$@"; }

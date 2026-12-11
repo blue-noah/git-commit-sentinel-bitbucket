@@ -26,7 +26,7 @@ REPOS=${REPOS:-10}
 PUSH_TIMEOUT=${PUSH_TIMEOUT:-900}
 OUT=${LOAD_OUT:-bitbucket-dc-9/target/load.csv}
 SCENARIOS=(none messages files both)
-WORK=$(mktemp -d)
+WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT   # clones and generated files never outlive the run
 ID=$(date +%H%M%S)
 COMMITS=${SHAPE%x*} FILES=${SHAPE#*x}
 MAX_USERS=$(tr ' ' '\n' <<<"$USERS" | sort -n | tail -1)

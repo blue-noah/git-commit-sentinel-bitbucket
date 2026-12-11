@@ -66,7 +66,8 @@
         <legend><span>Rule levels</span></legend>
         {call .level}{param rule: 'secrets' /}{param description: 'private keys, keystores, .env, .env.local, credential files, Terraform state (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'dumps' /}{param description: 'heap, core and database dumps (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
-        {call .level}{param rule: 'build-output' /}{param description: 'target/, node_modules/, compiled files, jars (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'build-output' /}{param description: 'target/, node_modules/, compiled files, executables, native libraries (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
+        {call .level}{param rule: 'artifacts' /}{param description: 'packages, archives and disk images that belong in an artifact repository: jars, wheels, zips, rpms, isos (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'os-files' /}{param description: '.DS_Store, Thumbs.db, desktop.ini (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'local-files' /}{param description: 'IDE and editor files, logs, backups, merge leftovers (default: warn)' /}{param config: $config /}{param errors: $errors /}{/call}
         {call .level}{param rule: 'custom' /}{param description: 'the forbidden patterns below (default: error)' /}{param config: $config /}{param errors: $errors /}{/call}
