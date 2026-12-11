@@ -6,6 +6,9 @@
 #
 #   RUNS=5 SHAPES="1x1 5x20 500x10" e2e/run.sh e2e/perf.sh   # a shape is commits x files per commit
 #
+# Every file of a shape has its own content, the files hook's worst case: each one is read. With an "s" after it
+# (500x10s), every file has the same content, its best case: the hook reads a content once per push (ADR 0023).
+#
 # On a laptop, keep it awake for the whole run (macOS: caffeinate -i e2e/run.sh e2e/perf.sh): a push that spans a
 # sleep takes as long as the sleep. The output of every push the hooks report on goes next to PERF_OUT.
 set -u
@@ -16,7 +19,7 @@ PLUGIN=com.github.bluenoah.git-commit-sentinel-bitbucket
 HOOK=$PLUGIN:git-commit-sentinel-bitbucket-hook
 FILES_HOOK=$PLUGIN:git-commit-sentinel-bitbucket-files-hook
 RUNS=${RUNS:-5}
-SHAPES=${SHAPES:-1x1 5x20 20x50 5x1000 50x100 500x10}
+SHAPES=${SHAPES:-1x1 5x20 20x50 5x1000 50x100 500x10 500x10s}
 BREAKDOWN_SHAPE=${BREAKDOWN_SHAPE:-500x10}
 OUT=${PERF_OUT:-bitbucket-dc-9/target/perf.csv}
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT   # clones and generated files never outlive the run
@@ -43,14 +46,19 @@ setup() {
   enable files-paths-head "$FILES_HOOK" '{"rule-file-size":"off"}'
 }
 
-# history SHAPE: a local repository with COMMITS commits of FILES new text files each, valid commit messages.
+# history SHAPE: a local repository with COMMITS commits of FILES new text files each, valid commit messages; the
+# files all differ, or with an "s" shape all have the same content.
 # No automatic gc or maintenance: run in the background after a commit, they repack while a push reads objects.
 history() {
-  local dir=$WORK/h$1 commits=${1%x*} files=${1#*x}
+  local dir=$WORK/h$1 commits=${1%x*} files=${1#*x} same=
+  [ "${files%s}" = "$files" ] || { files=${files%s}; same=1; }
   git init -q "$dir"; git -C "$dir" config user.email perf@example.com; git -C "$dir" config user.name Perf
   git -C "$dir" config gc.auto 0; git -C "$dir" config maintenance.auto false
   (cd "$dir" && mkdir p && for c in $(seq 1 "$commits"); do
-     for f in $(seq 1 "$files"); do echo "commit $c file $f $RANDOM" > "p/c$c-f$f.txt"; done
+     for f in $(seq 1 "$files"); do
+       if [ -n "$same" ]; then echo "the same content in every file" > "p/c$c-f$f.txt"
+       else echo "commit $c file $f $RANDOM" > "p/c$c-f$f.txt"; fi
+     done
      git add p && git commit -q -m "feat: add batch $c" || exit 1
    done)
   [ "$(git -C "$dir" rev-list --count HEAD)" = "$commits" ] || { echo "history $1: wrong commit count" >&2; exit 1; }
@@ -65,7 +73,8 @@ push() {
   secs=$(python3 -c "print(f'{$(now) - $start:.2f}')")
   local limit; limit=$(grep -c 'not all checked' <<<"$out")
   local reported; reported=$(grep -c 'git-commit-sentinel-bitbucket' <<<"$out")
-  [ "$3" = warmup ] || echo "$3,$2,${2%x*},${2#*x},$1,$secs,$code,$limit,$reported" >> "$OUT"
+  local files=${2#*x}
+  [ "$3" = warmup ] || echo "$3,$2,${2%x*},${files%s},$1,$secs,$code,$limit,$reported" >> "$OUT"
   printf '%-7s %-7s %-17s %8ss exit=%s limit=%s reported=%s\n' "$3" "$2" "$1" "$secs" "$code" "$limit" "$reported"
   if [ "$code" != 0 ] || [ "$reported" != 0 ]; then
     echo "$out" | sed 's/^/    /'

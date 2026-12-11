@@ -93,7 +93,7 @@ jobs:
         run: e2e/run.sh e2e/perf.sh
         env:
           RUNS: "3"
-          SHAPES: "1x1 20x50 200x10"
+          SHAPES: "1x1 20x50 200x10 200x10s"
           BREAKDOWN_SHAPE: "200x10"
           PERF_OUT: perf/perf.csv
 

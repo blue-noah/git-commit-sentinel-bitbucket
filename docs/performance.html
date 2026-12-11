@@ -64,9 +64,11 @@ const RULES = [
   ['none', 'No hook'], ['files-paths', 'Paths only'], ['files-paths-size', 'Paths + size'],
   ['files-paths-head', 'Paths + first bytes'], ['files', 'All rules (default)']];
 
+// commits x files per commit; an "s" after it: every file has the same content (e2e/perf.sh)
 const shapeName = shape => {
-  const [c, f] = shape.split('x').map(Number);
-  return `${count(c, 'commit')} × ${count(f, 'file')} (${count(c * f, 'file')})`;
+  const [c, f] = shape.replace(/s$/, '').split('x').map(Number);
+  const same = shape.endsWith('s') ? ', all the same content' : '';
+  return `${count(c, 'commit')} × ${count(f, 'file')} (${count(c * f, 'file')}${same})`;
 };
 
 function latestTable(run) {
