@@ -13,6 +13,7 @@ import com.github.bluenoah.gitcommitsentinel.bitbucket.domain.RuleViolation;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.stream.IntStream;
@@ -48,7 +49,11 @@ class PushedFilesCheckTest {
     }
 
     private ChangedFile added(String path) {
-        return new ChangedFile(path, true);
+        return new ChangedFile(path, true, Optional.empty());
+    }
+
+    private ChangedFile added(String path, String contentId) {
+        return new ChangedFile(path, true, Optional.of(contentId));
     }
 
     @Test
@@ -121,9 +126,78 @@ class PushedFilesCheckTest {
     }
 
     @Test
+    void anIdenticalContentIsReadOncePerPush() {
+        // given
+        repositoryFiles
+                .commit("c1", added("a.txt", "blob1"), added("copy/a.txt", "blob1"), added("b.txt", "blob2"))
+                .commit("c2", added("again/a.txt", "blob1"));
+        var sut = sut();
+
+        // when
+        sut.check(commit("c1", FEATURE, 1));
+        sut.check(commit("c2", FEATURE, 1));
+
+        // then
+        then(repositoryFiles.reads())
+                .containsExactly("changes c1", "first 8000 bytes c1:a.txt", "first 8000 bytes c1:b.txt", "changes c2");
+    }
+
+    @Test
+    void anIdenticalContentIsReportedUnderEachOfItsPaths() {
+        // given
+        repositoryFiles
+                .commit("c1", added("lib/a.bin", "blob1"), added("lib/b.bin", "blob1"))
+                .file("c1", "lib/a.bin", 5, ZIP);
+        var c1 = commit("c1", FEATURE, 1);
+        var sut = sut();
+
+        // when
+        sut.check(c1);
+        var verdict = sut.finish();
+
+        // then
+        then(verdict.rejectsThePush()).isTrue();
+        BDDMockito.then(report)
+                .should()
+                .violations(
+                        c1,
+                        List.of(
+                                new RuleViolation("binary", Level.ERROR, "lib/a.bin is a binary file, not an image"),
+                                new RuleViolation("binary", Level.ERROR, "lib/b.bin is a binary file, not an image")));
+        then(repositoryFiles.reads()).containsExactly("changes c1", "first 8000 bytes c1:lib/a.bin");
+    }
+
+    @Test
+    void aLargeIdenticalContentIsMeasuredOnce() {
+        // given
+        repositoryFiles
+                .commit("c1", added("a.txt", "blob1"), added("b.txt", "blob1"))
+                .file("c1", "a.txt", 1_000_000, new byte[8000]);
+
+        // when
+        sut().check(commit("c1", FEATURE, 1));
+
+        // then
+        then(repositoryFiles.reads()).containsExactly("changes c1", "first 8000 bytes c1:a.txt", "size c1:a.txt");
+    }
+
+    @Test
+    void filesWithoutAContentIdAreEachRead() {
+        // given
+        repositoryFiles.commit("c1", added("a.txt"), added("b.txt"));
+
+        // when
+        sut().check(commit("c1", FEATURE, 1));
+
+        // then
+        then(repositoryFiles.reads())
+                .containsExactly("changes c1", "first 8000 bytes c1:a.txt", "first 8000 bytes c1:b.txt");
+    }
+
+    @Test
     void aModificationIsAtMostAWarning() {
         // given
-        repositoryFiles.commit("c1", new ChangedFile(".env", false));
+        repositoryFiles.commit("c1", new ChangedFile(".env", false, Optional.empty()));
         var sut = sut();
 
         // when

@@ -31,7 +31,9 @@ class CheckPushedFilesTest {
     @Test
     void aPushToACheckedBranchStartsACheckOfItsCommitsOnThatBranchOnly() {
         // given
-        repositoryFiles.commit("c1", new ChangedFile(".env", true)).commit("c2", new ChangedFile(".env", true));
+        repositoryFiles
+                .commit("c1", new ChangedFile(".env", true, Optional.empty()))
+                .commit("c2", new ChangedFile(".env", true, Optional.empty()));
         var check = sut.start(
                         List.of(branch("main"), branch("feature/x")),
                         Optional.of("alice"),

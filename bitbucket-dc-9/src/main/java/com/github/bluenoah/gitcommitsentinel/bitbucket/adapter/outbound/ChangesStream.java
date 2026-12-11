@@ -6,6 +6,7 @@ import com.atlassian.bitbucket.content.ChangeSummary;
 import com.atlassian.bitbucket.content.ChangeType;
 import com.atlassian.bitbucket.content.ContentTreeNode;
 import com.github.bluenoah.gitcommitsentinel.bitbucket.application.ChangedFile;
+import java.util.Optional;
 import java.util.function.Predicate;
 import javax.annotation.Nonnull;
 
@@ -42,6 +43,9 @@ final class ChangesStream implements ChangeCallback {
     }
 
     private ChangedFile changedFile(Change change) {
-        return new ChangedFile(change.getPath().toString(), change.getType() != ChangeType.MODIFY);
+        return new ChangedFile(
+                change.getPath().toString(),
+                change.getType() != ChangeType.MODIFY,
+                Optional.ofNullable(change.getContentId()));
     }
 }

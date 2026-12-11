@@ -28,7 +28,11 @@ public final class BitbucketRepositoryFiles implements RepositoryFiles {
     @Override
     public boolean streamChangedFiles(String commitId, Predicate<ChangedFile> keepStreaming) {
         var changes = new ChangesStream(keepStreaming);
-        commitService.streamChanges(new ChangesRequest.Builder(repository, commitId).build(), changes);
+        commitService.streamChanges(
+                new ChangesRequest.Builder(repository, commitId)
+                        .withComments(false)
+                        .build(),
+                changes);
         return !changes.isTruncated();
     }
 

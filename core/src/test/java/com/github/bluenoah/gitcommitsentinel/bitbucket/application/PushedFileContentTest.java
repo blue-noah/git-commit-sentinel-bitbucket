@@ -41,6 +41,34 @@ class PushedFileContentTest {
     }
 
     @Test
+    void theHeadAloneIsReadFromTheFirstBytes() {
+        // given
+        repositoryFiles.file("c1", "a.txt", 3, new byte[] {'a', 0, 'b'});
+
+        // when
+        var head = sut().head();
+
+        // then
+        then(head.isBinary()).isTrue();
+        then(repositoryFiles.reads()).containsExactly("first 8000 bytes c1:a.txt");
+    }
+
+    @Test
+    void aLargeFileIsMeasuredOnce() {
+        // given
+        repositoryFiles.file("c1", "a.txt", 1_000_000, new byte[FileHead.MAX_BYTES]);
+        var sut = sut();
+
+        // when
+        sut.size();
+        var size = sut.size();
+
+        // then
+        then(size).isEqualTo(OptionalLong.of(1_000_000));
+        then(repositoryFiles.reads()).containsExactly("first 8000 bytes c1:a.txt", "size c1:a.txt");
+    }
+
+    @Test
     void theFirstBytesAreReadOnceForTheSizeAndTheHead() {
         // given
         repositoryFiles.file("c1", "a.txt", 3, new byte[] {'a', 0, 'b'});

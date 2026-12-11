@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 import org.mockito.BDDMockito;
@@ -46,6 +47,7 @@ class BitbucketRepositoryFilesTest {
         given(change.getPath()).willReturn(changePath);
         given(change.getType()).willReturn(type);
         given(change.getNodeType()).willReturn(nodeType);
+        given(change.getContentId()).willReturn("blob-%s".formatted(path));
         return change;
     }
 
@@ -98,7 +100,8 @@ class BitbucketRepositoryFilesTest {
                 .streamChanges(
                         argThat((ChangesRequest request) -> request.getRepository() == repository
                                 && request.getUntilId().equals("c1")
-                                && request.getSinceId() == null),
+                                && request.getSinceId() == null
+                                && !request.isWithComments()),
                         any());
     }
 
@@ -119,11 +122,26 @@ class BitbucketRepositoryFilesTest {
         // then
         then(files)
                 .containsExactly(
-                        new ChangedFile("a.txt", true),
-                        new ChangedFile("b.txt", true),
-                        new ChangedFile("c.txt", true),
-                        new ChangedFile("d.txt", false),
-                        new ChangedFile("e.txt", true));
+                        new ChangedFile("a.txt", true, Optional.of("blob-a.txt")),
+                        new ChangedFile("b.txt", true, Optional.of("blob-b.txt")),
+                        new ChangedFile("c.txt", true, Optional.of("blob-c.txt")),
+                        new ChangedFile("d.txt", false, Optional.of("blob-d.txt")),
+                        new ChangedFile("e.txt", true, Optional.of("blob-e.txt")));
+    }
+
+    @Test
+    void aChangeWithoutAContentIdHasNone() {
+        // given
+        var files = new ArrayList<ChangedFile>();
+        var change = change("a.txt", ChangeType.ADD, ContentTreeNode.Type.FILE);
+        given(change.getContentId()).willReturn(null);
+        givenChangesStreamed(change);
+
+        // when
+        sut.streamChangedFiles("c1", files::add);
+
+        // then
+        then(files).containsExactly(new ChangedFile("a.txt", true, Optional.empty()));
     }
 
     @Test
@@ -139,7 +157,7 @@ class BitbucketRepositoryFilesTest {
         sut.streamChangedFiles("c1", files::add);
 
         // then
-        then(files).containsExactly(new ChangedFile("kept.txt", true));
+        then(files).containsExactly(new ChangedFile("kept.txt", true, Optional.of("blob-kept.txt")));
         then(answers).containsExactly(true, true, true);
     }
 
